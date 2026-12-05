@@ -252,4 +252,26 @@ document.getElementById('file').addEventListener('change', function () {
 });
 </script>
 </body>
+<!-- Блок "Живого артефакта" -->
+<div style="margin-top: 50px; padding: 20px; border-top: 2px dashed #555; text-align: center;">
+    <h3 style="margin-bottom: 10px;">Этот артефакт живой</h3>
+    <p style="font-size: 14px; opacity: 0.8; margin-bottom: 5px;">Текущее время:</p>
+    <div id="live-clock" style="font-size: 22px; font-weight: bold; color: #00E5FF;">
+        Загрузка...
+    </div>
+</div>
+
+<script>
+    function updateClock() {
+        const now = new Date();
+        const timeString = now.toLocaleString('ru-RU', {
+            day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit', second: '2-digit'
+        }); 
+        document.getElementById('live-clock').innerText = timeString;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+</script>
+<!-- Конец блока "Живого артефакта" -->
 </html>
