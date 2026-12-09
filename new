@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Стул Судьбы — предсказание по утренней форме</title>
+<style>
+  :root {
+    --bg-color: #0a0a0a;
+    --text-color: #f0f0f0;
+    --accent: #e74c3c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background-color: var(--bg-color);
+    background-image: linear-gradient(45deg, #111 25%, transparent 25%, transparent 75%, #111 75%, #111),
+                      linear-gradient(45deg, #111 25%, transparent 25%, transparent 75%, #111 75%, #111);
+    background-size: 40px 40px;
+    background-position: 0 0, 20px 20px;
+    color: var(--text-color);
+    font-family: 'Courier New', monospace;
+    text-align: center;
+    padding: 24px;
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow-x: hidden;
+    position: relative;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(20,20,20,0.8) 0%, rgba(0,0,0,0.95) 100%);
+    z-index: -2;
+    pointer-events: none;
+  }
+
+  /* ===== ФОНОВЫЕ ДУХИ ===== */
+  .bg-spirits {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    overflow: hidden;
+  }
+  .bg-spirits span {
+    position: absolute;
+    bottom: -60px;
+    opacity: 0;
+    animation: floatSpirit linear infinite;
+    filter: blur(1px);
+    will-change: transform, opacity;
+  }
+  @keyframes floatSpirit {
+    0%   { transform: translateY(0) rotate(0deg) scale(0.8); opacity: 0; }
+    10%  { opacity: 0.10; }
+    50%  { opacity: 0.16; }
+    90%  { opacity: 0.10; }
+    100% { transform: translateY(-115vh) rotate(360deg) scale(1.15); opacity: 0; }
+  }
+
+  /* ===== ЧАСТИЦЫ ОТ МЫШИ ===== */
+  #cursor-particles {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+    overflow: hidden;
+  }
+  .cursor-particle {
+    position: absolute;
+    font-size: 16px;
+    pointer-events: none;
+    animation: cursorFade 1s ease-out forwards;
+    will-change: transform, opacity;
+  }
+  @keyframes cursorFade {
+    0%   { opacity: 1; transform: translate(0,0) scale(1) rotate(0deg); }
+    100% { opacity: 0; transform: translate(var(--cx), var(--cy)) scale(0.3) rotate(var(--cr)); }
+  }
+
+  /* ===== КОНТЕЙНЕР ===== */
+  .container {
+    background: rgba(0, 0, 0, 0.72);
+    border: 1px solid #333;
+    padding: 30px 20px;
+    border-radius: 8px;
+    box-shadow: 0 0 30px rgba(0,0,0,0.8);
+    max-width: 500px;
+    width: 100%;
+    position: relative;
+    z-index: 1;
+  }
+  h1 {
+    font-size: 24px; letter-spacing: 3px; margin: 0 0 10px 0;
+    animation: titleGlow 3s ease-in-out infinite;
+  }
+  @keyframes titleGlow {
+    0%, 100% { text-shadow: 0 0 10px rgba(255,255,255,0.2); }
+    50% { text-shadow: 0 0 22px rgba(255,255,255,0.55), 0 0 40px rgba(231,76,60,0.25); }
+  }
+  .sub { color: #888; font-size: 12px; margin-bottom: 30px; font-style: italic; }
+
+  /* ===== КНОПКИ ===== */
+  button {
+    background: transparent;
+    color: var(--text-color);
+    border: 2px solid var(--text-color);
+    padding: 14px 24px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    margin: 8px;
+    text-transform: uppercase;
+    transition: all 0.2s ease;
+    border-radius: 4px;
+    position: relative;
+    overflow: hidden;
+  }
+  button::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(circle, rgba(255,255,255,0.4), transparent 70%);
+    opacity: 0; transform: scale(0);
+    pointer-events: none;
+  }
+  button:hover::after { animation: ripple 0.6s ease-out; }
+  @keyframes ripple {
+    0% { transform: scale(0); opacity: 0.6; }
+    100% { transform: scale(2.5); opacity: 0; }
+  }
+  button:hover { background: var(--text-color); color: #000; box-shadow: 0 0 15px rgba(255,255,255,0.5); }
+  button:active { transform: scale(0.98); }
+  button.share-btn {
+    border-color: var(--accent); color: var(--accent);
+    background: rgba(231, 76, 60, 0.1);
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  button.share-btn:hover { background: var(--accent); color: #fff; box-shadow: 0 0 15px rgba(231, 76, 60, 0.6); }
+
+  /* ===== КАРТОЧКА ===== */
+  .card {
+    border: 2px solid #444;
+    border-radius: 8px;
+    background: rgba(15, 15, 15, 0.92);
+    padding: 24px;
+    margin: 20px auto;
+    display: none;
+    animation: fadeIn 0.5s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ===== БЛОК ИЛЛЮСТРАЦИИ (GIF + эмодзи) ===== */
+  .illus-wrap {
+    position: relative;
+    width: 140px;
+    height: 140px;
+    margin: 0 auto 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .illus-gif {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+    pointer-events: none;
+  }
+  .illus-gif.loaded { opacity: 1; }
+  .sym {
+    font-size: 64px;
+    display: inline-block;
+    transition: transform 0.3s, opacity 0.4s;
+    will-change: transform, filter;
+    line-height: 1.1;
+    position: relative;
+    z-index: 2;
+  }
+  .sym.hidden-by-gif { opacity: 0; }
+
+  /* ===== УНИКАЛЬНЫЕ АНИМАЦИИ ===== */
+  .anim-float { animation: animFloat 3.5s ease-in-out infinite, glowPulse 2.5s ease-in-out infinite alternate; }
+  @keyframes animFloat {
+    0%, 100% { transform: translateY(0) rotate(-4deg) scale(1); }
+    50% { transform: translateY(-12px) rotate(4deg) scale(1.08); }
+  }
+  @keyframes glowPulse {
+    from { filter: drop-shadow(0 0 6px rgba(231,76,60,0.4)); }
+    to   { filter: drop-shadow(0 0 22px rgba(231,76,60,0.9)); }
+  }
+  .anim-plane { animation: animPlane 4s ease-in-out infinite; }
+  @keyframes animPlane {
+    0%   { transform: translate(-6px, 0) rotate(-8deg); }
+    50%  { transform: translate(10px, -14px) rotate(6deg); }
+    100% { transform: translate(-6px, 0) rotate(-8deg); }
+  }
+  .anim-mountain { animation: animMountain 4s ease-in-out infinite; }
+  @keyframes animMountain {
+    0%, 100% { transform: scale(1) translateY(0); }
+    50% { transform: scale(1.04) translateY(-2px); }
+  }
+  .anim-dragon { animation: animDragon 3.5s ease-in-out infinite; }
+  @keyframes animDragon {
+    0%   { transform: translate(-10px, 0) rotate(-10deg) scale(1); }
+    50%  { transform: translate(10px, -14px) rotate(10deg) scale(1.12); }
+    100% { transform: translate(-10px, 0) rotate(-10deg) scale(1); }
+  }
+  .anim-ring { animation: animRing 4s linear infinite; }
+  @keyframes animRing { to { transform: rotate(360deg); } }
+  .anim-island { animation: animIsland 4s ease-in-out infinite; }
+  @keyframes animIsland {
+    0%, 100% { transform: translateY(0) rotate(-3deg); }
+    50% { transform: translateY(-8px) rotate(3deg); }
+  }
+  .anim-boat { animation: animBoat 3s ease-in-out infinite; }
+  @keyframes animBoat {
+    0%, 100% { transform: rotate(-7deg) translateY(0); }
+    50% { transform: rotate(7deg) translateY(-5px); }
+  }
+  .anim-snake { animation: animSnake 4s ease-in-out infinite; }
+  @keyframes animSnake {
+    0%   { transform: translateX(-12px) rotate(-6deg); }
+    25%  { transform: translateX(0) rotate(6deg); }
+    50%  { transform: translateX(12px) rotate(-6deg); }
+    75%  { transform: translateX(0) rotate(6deg); }
+    100% { transform: translateX(-12px) rotate(-6deg); }
+  }
+  .anim-crown { animation: animCrown 3s ease-in-out infinite; filter: drop-shadow(0 0 10px rgba(255,215,0,0.6)); }
+  @keyframes animCrown {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-10px) scale(1.06); }
+  }
+  .anim-bridge { animation: animBridge 3s ease-in-out infinite; }
+  @keyframes animBridge {
+    0%, 100% { opacity: 0.85; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.05); }
+  }
+  .anim-nest { animation: animNest 3.5s ease-in-out infinite; }
+  @keyframes animNest {
+    0%, 100% { transform: scale(1) translateY(0); }
+    50% { transform: scale(1.05) translateY(-3px); }
+  }
+  .anim-hammer { animation: animHammer 1.6s ease-in-out infinite; transform-origin: bottom right; }
+  @keyframes animHammer {
+    0%, 100% { transform: rotate(-20deg); }
+    50% { transform: rotate(15deg); }
+  }
+  .anim-star { animation: animStar 2.5s ease-in-out infinite; }
+  @keyframes animStar {
+    0%, 100% { transform: rotate(0deg) scale(1); filter: drop-shadow(0 0 8px rgba(255,255,0,0.6)); }
+    50% { transform: rotate(180deg) scale(1.15); filter: drop-shadow(0 0 26px rgba(255,255,0,1)); }
+  }
+  .anim-croc { animation: animCroc 3.5s ease-in-out infinite; }
+  @keyframes animCroc {
+    0%   { transform: translateX(-8px) scaleX(1); }
+    50%  { transform: translateX(8px) scaleX(1.08); }
+    100% { transform: translateX(-8px) scaleX(1); }
+  }
+  .anim-snail { animation: animSnail 6s linear infinite; }
+  @keyframes animSnail {
+    0%   { transform: translateX(-14px); }
+    50%  { transform: translateX(14px); }
+    100% { transform: translateX(-14px); }
+  }
+  .anim-fork { animation: animFork 3s ease-in-out infinite; }
+  @keyframes animFork {
+    0%, 100% { transform: rotate(-15deg); }
+    50% { transform: rotate(15deg); }
+  }
+  .anim-goose { animation: animGoose 3s ease-in-out infinite; }
+  @keyframes animGoose {
+    0%, 100% { transform: translateX(-6px) rotate(-6deg) translateY(0); }
+    50% { transform: translateX(6px) rotate(6deg) translateY(-4px); }
+  }
+  .anim-wheel { animation: animWheel 6s linear infinite; }
+  @keyframes animWheel { to { transform: rotate(360deg); } }
+  .anim-fountain { animation: animFountain 2.2s ease-in-out infinite; }
+  @keyframes animFountain {
+    0%, 100% { transform: scale(1) translateY(0); filter: drop-shadow(0 0 6px rgba(0,150,255,0.4)); }
+    50% { transform: scale(1.1) translateY(-6px); filter: drop-shadow(0 0 22px rgba(0,150,255,0.9)); }
+  }
+  .anim-candle { animation: animCandle 1.8s ease-in-out infinite; }
+  @keyframes animCandle {
+    0%, 100% { transform: rotate(-4deg) scale(1); filter: drop-shadow(0 0 10px rgba(255,180,0,0.6)); }
+    50% { transform: rotate(4deg) scale(1.03); filter: drop-shadow(0 0 24px rgba(255,180,0,1)); }
+  }
+  .anim-mushroom { animation: animMushroom 3.5s ease-in-out infinite; }
+  @keyframes animMushroom {
+    0%, 100% { transform: scale(1) translateY(0); }
+    50% { transform: scale(1.12) translateY(-3px); }
+  }
+
+  .name {
+    font-size: 20px; font-weight: bold; margin-bottom: 16px;
+    letter-spacing: 1px; color: #fff;
+    animation: namePulse 3s ease-in-out infinite;
+  }
+  @keyframes namePulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.75; }
+  }
+  .text { font-size: 15px; line-height: 1.6; white-space: pre-line; color: #ccc; margin-bottom: 20px; }
+  .status { color: var(--accent); font-size: 14px; margin: 20px 0; display: none; font-weight: bold; min-height: 20px; }
+  .status::after { content: ''; animation: dots 1.5s infinite; }
+  @keyframes dots { 0%, 20% { content: ''; } 40% { content: '.'; } 60% { content: '..'; } 80%, 100% { content: '...'; } }
+  a.share { color: #555; font-size: 11px; word-break: break-all; text-decoration: none; display: block; margin-top: 15px; }
+  a.share:hover { color: #888; }
+  img.qr { margin: 15px auto 0; image-rendering: pixelated; display: none; animation: qrIn 0.6s ease; }
+  @keyframes qrIn {
+    from { opacity: 0; transform: scale(0.6) rotate(-8deg); }
+    to   { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+  .hint { color: #444; font-size: 11px; margin-top: 20px; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
+
+  /* ===== ИСКРЫ ===== */
+  .sparkles {
+    position: absolute; inset: 0;
+    pointer-events: none; overflow: hidden; z-index: 0;
+  }
+  .sparkles span {
+    position: absolute;
+    font-size: 14px;
+    opacity: 0;
+    animation: sparkle 1.4s ease-out forwards;
+  }
+  @keyframes sparkle {
+    0%   { opacity: 0; transform: translate(0,0) scale(0.3); }
+    30%  { opacity: 1; }
+    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.2); }
+  }
+</style>
+</head>
+<body>
+  <div class="bg-spirits" id="bgSpirits"></div>
+  <div id="cursor-particles"></div>
+
+  <div class="container">
+    <h1>СТУЛ СУДЬБЫ</h1>
+    <div class="sub">оракул по утренней форме · ицзин для санузла</div>
+    <button onclick="document.getElementById('file').click()" id="btn-start">Сделать фото / загрузить</button>
+    <input type="file" id="file" accept="image/*" capture="environment" hidden>
+    <div class="status" id="status"></div>
+    <div class="card" id="card">
+      <div class="sparkles" id="sparkles"></div>
+      <div class="illus-wrap">
+        <img class="illus-gif" id="illusGif" alt="">
+        <div class="sym" id="sym"></div>
+      </div>
+      <div class="name" id="name"></div>
+      <div class="text" id="text"></div>
+      <div class="actions">
+        <button class="share-btn" onclick="shareUniversal()">📤 Поделиться</button>
+        <button onclick="reset()">🎲 Новый сеанс</button>
+      </div>
+      <a class="share" id="share" href="#">Ссылка на это предсказание</a>
+      <img class="qr" id="qr" alt="QR">
+    </div>
+    <div class="hint">Фото никуда не отправляется — это между тобой, фарфором и судьбой.</div>
+  </div>
+<script>
+/* ===== ДАННЫЕ ===== */
+/* gif — прямая ссылка на гифку (Giphy/Tenor). Если пусто/ошибка — остаётся эмодзи. */
+const HEXAGRAMS = [
+ {sym:"✈️", name:"ГЕКСАГРАММА САМОЛЁТА", text:"Небесная летунья.\nДень взлетит, но не забирайся выше третьего этажа планов: багаж перегружен. Отпусти лишнее — приземлишься мягко.", anim:"anim-plane", gif:"https://media.giphy.com/media/3o7abKhOpu0NwenH3O/giphy.gif"},
+ {sym:"⛰️", name:"ГЕКСАГРАММА ГОРЫ", text:"Неподвижная гора.\nСегодня главное — устоять. Кто не суетится, тот и не скатывается. Слева уступ, справа знак «не курить» на камне.", anim:"anim-mountain", gif:"https://media.giphy.com/media/3oEjI5VtIhHvK37WYo/giphy.gif"},
+ {sym:"🐉", name:"ГЕКСАГРАММА ДРАКОНА", text:"Спящий дракон.\nОн не в духе — не буди, пока не допьёшь утренний чай. После полудня удача прилетит с той стороны, откуда ветер.", anim:"anim-dragon", gif:"https://media.giphy.com/media/l0HlQ7LRVFv8w2t6g/giphy.gif"},
+ {sym:"⭕", name:"ГЕКСАГРАММА КОЛЬЦА", text:"Кольцо без конца.\nДень закольцевался: то, что утром, вернётся вечером, но уже смешнее. Не рви круг — разрежь его делом.", anim:"anim-ring", gif:"https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/giphy.gif"},
+ {sym:"🏝️", name:"ГЕКСАГРАММА ОСТРОВА", text:"Одинокий остров.\nТебя не замечают не потому, что ты плох, а потому, что карты устарели. Приди и поправь карту — покажут.", anim:"anim-island", gif:"https://media.giphy.com/media/xT0xeJpnrWC4XWblEk/giphy.gif"},
+ {sym:"⛵", name:"ГЕКСАГРАММА КОРАБЛЯ", text:"Плывущий корабль.\nХорошее время отплыть от берега мелких споров. Глубже — спокойнее. Но якорь держи в кармане.", anim:"anim-boat", gif:"https://media.giphy.com/media/3o6Zt6ML6BklcajjsA/giphy.gif"},
+ {sym:"🐍", name:"ГЕКСАГРАММА ЗМЕИ", text:"Змея, сбрасывающая кожу.\nСтарое слезет само, если не цепляться. К вечеру новая кожа блестит — не скрывать.", anim:"anim-snake", gif:"https://media.giphy.com/media/l0MYGb1LuZ3n7dRnO/giphy.gif"},
+ {sym:"👑", name:"ГЕКСАГРАММА КОРОНЫ", text:"Корона на подушке.\nСегодня тебе несут власть — маленькую, локальную. Властвуй над своим расписанием, и всё будет спокойно.", anim:"anim-crown", gif:"https://media.giphy.com/media/3o7abGQa0aRJUurpII/giphy.gif"},
+ {sym:"🌉", name:"ГЕКСАГРАММА МОСТА", text:"Мост через туман.\nШаг в туман — не риск, если мост есть. Проверь опоры: кто-то уже подпилил твой выходной.", anim:"anim-bridge", gif:"https://media.giphy.com/media/xT0xeJpnrWC4XWblEk/giphy.gif"},
+ {sym:"🪺", name:"ГЕКСАГРАММА ГНЕЗДА", text:"Гнездо на ветру.\nДом держится не гвоздями, а привычкой возвращаться. Сегодня вернись раньше — ветер проверяет на прочность.", anim:"anim-nest", gif:"https://media.giphy.com/media/3o7TKtnuHOHHUjR38Y/giphy.gif"},
+ {sym:"🔨", name:"ГЕКСАГРАММА МОЛОТА", text:"Молот правды.\nГвоздь, который забивался три года, войдёт с одного удара. Бей уверенно, но не по пальцам.", anim:"anim-hammer", gif:"https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/giphy.gif"},
+ {sym:"⭐", name:"ГЕКСАГРАММА ЗВЕЗДЫ", text:"Падающая звезда.\nЖелание сбудется, если загадать до конца обеда. Опоздаешь — сбудется чужое.", anim:"anim-star", gif:"https://media.giphy.com/media/3oEjI5VtIhHvK37WYo/giphy.gif"},
+ {sym:"🐊", name:"ГЕКСАГРАММА КРОКОДИЛА", text:"Крокодил в пруду.\nВода выглядит спокойной, но улыбка у неё широкая. Сегодня не плавай в чужих обещаниях — береги зубы.", anim:"anim-croc", gif:"https://media.giphy.com/media/l0MYGb1LuZ3n7dRnO/giphy.gif"},
+ {sym:"🐌", name:"ГЕКСАГРАММА УЛИТКИ", text:"Улитка с рюкзаком.\nМедленно — не значит мимо. Ты придёшь раньше тех, кто бегал вокруг. Дом у тебя теперь всегда с собой.", anim:"anim-snail", gif:"https://media.giphy.com/media/3o6Zt6ML6BklcajjsA/giphy.gif"},
+ {sym:"🍴", name:"ГЕКСАГРАММА ВИЛКИ", text:"Две дороги расходятся, как зубья вилки.\nОбе ведут к супу. Выбирай не ту, что короче, а ту, что вкуснее.", anim:"anim-fork", gif:"https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/giphy.gif"},
+ {sym:"🦢", name:"ГЕКСАГРАММА ГУСЯ", text:"Гусь на льду.\nШаг уверенный, но скользкий. Иди гусиным шагом — так устойчивее и смешнее.", anim:"anim-goose", gif:"https://media.giphy.com/media/3o7abKhOpu0NwenH3O/giphy.gif"},
+ {sym:"☸️", name:"ГЕКСАГРАММА КОЛЕСА", text:"Круглое колесо.\nСегодня всё крутится само, если не мешать. Хороший день, чтобы изобрести заново то же самое, но лучше.", anim:"anim-wheel", gif:"https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/giphy.gif"},
+ {sym:"⛲", name:"ГЕКСАГРАММА ФОНТАНА", text:"Фонтан во дворе.\nТому, кто сдерживал слишком долго, сегодня можно выплеснуться. Но не на стол начальства.", anim:"anim-fountain", gif:"https://media.giphy.com/media/xT0xeJpnrWC4XWblEk/giphy.gif"},
+ {sym:"🕯️", name:"ГЕКСАГРАММА СВЕЧИ", text:"Свеча на ветру.\nОгонь дрожит, но не гаснет. Вечером выяснится: ветер был не против тебя, а за.", anim:"anim-candle", gif:"https://media.giphy.com/media/l0HlQ7LRVFv8w2t6g/giphy.gif"},
+ {sym:"🍄", name:"ГЕКСАГРАММА ГРИБА", text:"Гриб под дождём.\nВырос за ночь без усилий — вот и тебе кое-что вырастет. Главное — не срезать раньше времени.", anim:"anim-mushroom", gif:"https://media.giphy.com/media/3oEjI5VtIhHvK37WYo/giphy.gif"}
+];
+let currentHexIndex = -1;
+
+/* ===== ФОНОВЫЕ ДУХИ ===== */
+(function createSpirits() {
+  const pool = ['✈️','⛰️','🐉','⭕','🏝️','⛵','🐍','👑','🌉','🪺','🔨','⭐','🐊','🐌','🍴','🦢','☸️','⛲','🕯️','🍄','✨','🌙','💫','🔮'];
+  const wrap = document.getElementById('bgSpirits');
+  const count = 18;
+  for (let i = 0; i < count; i++) {
+    const s = document.createElement('span');
+    s.textContent = pool[Math.floor(Math.random() * pool.length)];
+    s.style.left = Math.random() * 100 + 'vw';
+    s.style.fontSize = (16 + Math.random() * 30) + 'px';
+    s.style.animationDuration = (14 + Math.random() * 20) + 's';
+    s.style.animationDelay = (-Math.random() * 25) + 's';
+    wrap.appendChild(s);
+  }
+})();
+
+/* ===== ЧАСТИЦЫ ОТ КУРСОРА/ПАЛЬЦА ===== */
+(function cursorParticles() {
+  const layer = document.getElementById('cursor-particles');
+  const glyphs = ['✨','⭐','💫','🌟','🔮','💥','·','✦','✧'];
+  let lastX = 0, lastY = 0, lastTime = 0;
+
+  function spawn(x, y) {
+    const now = performance.now();
+    // не чаще 1 частицы в 40 мс
+    if (now - lastTime < 40) return;
+    // слишком близко — не спавним
+    if (Math.hypot(x - lastX, y - lastY) < 18 && now - lastTime < 120) return;
+    lastX = x; lastY = y; lastTime = now;
+
+    const p = document.createElement('span');
+    p.className = 'cursor-particle';
+    p.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
+    p.style.left = x + 'px';
+    p.style.top = y + 'px';
+    p.style.fontSize = (12 + Math.random() * 12) + 'px';
+    p.style.setProperty('--cx', (Math.random() * 120 - 60) + 'px');
+    p.style.setProperty('--cy', (Math.random() * -120 + 40) + 'px');
+    p.style.setProperty('--cr', (Math.random() * 360 - 180) + 'deg');
+    layer.appendChild(p);
+    setTimeout(() => p.remove(), 1000);
+  }
+
+  window.addEventListener('mousemove', (e) => spawn(e.clientX, e.clientY), { passive: true });
+  window.addEventListener('touchmove', (e) => {
+    const t = e.touches[0];
+    if (t) spawn(t.clientX, t.clientY);
+  }, { passive: true });
+  window.addEventListener('click', (e) => {
+    // при клике — залп из 5 частиц
+    for (let i = 0; i < 5; i++) {
+      setTimeout(() => spawn(e.clientX + (Math.random()*30-15), e.clientY + (Math.random()*30-15)), i * 30);
+    }
+  });
+})();
+
+/* ===== ЗВУКИ ===== */
+function playMysticSound() {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioContext();
+    const osc1 = ctx.createOscillator(); const gain1 = ctx.createGain();
+    osc1.type = 'sine'; osc1.frequency.setValueAtTime(110, ctx.currentTime);
+    osc1.frequency.exponentialRampToValueAtTime(55, ctx.currentTime + 2);
+    gain1.gain.setValueAtTime(0, ctx.currentTime);
+    gain1.gain.linearRampToValueAtTime(0.3, ctx.currentTime + 0.1);
+    gain1.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 2);
+    osc1.connect(gain1); gain1.connect(ctx.destination);
+    osc1.start(); osc1.stop(ctx.currentTime + 2);
+    const osc2 = ctx.createOscillator(); const gain2 = ctx.createGain();
+    osc2.type = 'triangle'; osc2.frequency.setValueAtTime(880, ctx.currentTime);
+    gain2.gain.setValueAtTime(0, ctx.currentTime);
+    gain2.gain.linearRampToValueAtTime(0.1, ctx.currentTime + 0.05);
+    gain2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 2);
+    osc2.connect(gain2); gain2.connect(ctx.destination);
+    osc2.start(); osc2.stop(ctx.currentTime + 2);
+  } catch(e) {}
+}
+function playSuccessSound() {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioContext();
+    const notes = [261.63, 329.63, 392.00, 523.25];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator(); const gain = ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0, ctx.currentTime + i*0.1);
+      gain.gain.linearRampToValueAtTime(0.2, ctx.currentTime + i*0.1 + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i*0.1 + 1);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + i*0.1);
+      osc.stop(ctx.currentTime + i*0.1 + 1);
+    });
+  } catch(e) {}
+}
+
+/* ===== ИСКРЫ ===== */
+function spawnSparkles() {
+  const box = document.getElementById('sparkles');
+  box.innerHTML = '';
+  const glyphs = ['✨','💫','⭐','🌟','💥','🔮'];
+  for (let i = 0; i < 16; i++) {
+    const s = document.createElement('span');
+    s.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
+    s.style.left = (10 + Math.random() * 80) + '%';
+    s.style.top = (10 + Math.random() * 80) + '%';
+    s.style.setProperty('--dx', (Math.random() * 160 - 80) + 'px');
+    s.style.setProperty('--dy', (Math.random() * -160 - 20) + 'px');
+    s.style.animationDelay = (Math.random() * 0.5) + 's';
+    box.appendChild(s);
+  }
+  setTimeout(() => { box.innerHTML = ''; }, 2200);
+}
+
+/* ===== ПОКАЗ ===== */
+function show(i) {
+  currentHexIndex = i; const h = HEXAGRAMS[i];
+
+  // эмодзи + уникальная анимация
+  const symEl = document.getElementById('sym');
+  symEl.textContent = h.sym;
+  symEl.className = 'sym ' + (h.anim || 'anim-float');
+  symEl.classList.remove('hidden-by-gif');
+
+  // GIF
+  const gifEl = document.getElementById('illusGif');
+  gifEl.classList.remove('loaded');
+  gifEl.onload = () => {
+    gifEl.classList.add('loaded');
+    symEl.classList.add('hidden-by-gif');
+  };
+  gifEl.onerror = () => {
+    gifEl.classList.remove('loaded');
+    symEl.classList.remove('hidden-by-gif');
+  };
+  if (h.gif) {
+    gifEl.src = h.gif;
+  } else {
+    gifEl.removeAttribute('src');
+    symEl.classList.remove('hidden-by-gif');
+  }
+
+  document.getElementById('name').textContent = h.name;
+  document.getElementById('text').textContent = h.text;
+
+  const link = location.origin + location.pathname + '#p' + i;
+  document.getElementById('share').href = link;
+  document.getElementById('share').textContent = link;
+
+  const qr = document.getElementById('qr');
+  qr.style.display = 'none';
+  qr.onload = () => { qr.style.display = 'block'; };
+  qr.src = 'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent(link) + '&color=ffffff&bgcolor=0a0a0a';
+
+  document.getElementById('card').style.display = 'block';
+  document.getElementById('btn-start').style.display = 'none';
+
+  spawnSparkles();
+  playSuccessSound();
+}
+
+function reset() {
+  currentHexIndex = -1;
+  document.getElementById('card').style.display = 'none';
+  document.getElementById('btn-start').style.display = 'inline-block';
+  history.replaceState(null, '', location.pathname);
+  document.getElementById('file').value = '';
+  const gifEl = document.getElementById('illusGif');
+  gifEl.removeAttribute('src');
+  gifEl.classList.remove('loaded');
+}
+
+function shareUniversal() {
+  if(currentHexIndex === -1) return;
+  const h = HEXAGRAMS[currentHexIndex];
+  const text = `Мой Стул Судьбы предсказал:\n\n${h.sym} ${h.name}\n\n${h.text}`;
+  const url = location.origin + location.pathname + '#p' + currentHexIndex;
+  const fullText = `${text}\n\nСсылка: ${url}`;
+  const isLocal = location.protocol === 'file:';
+  if (isLocal) {
+    navigator.clipboard.writeText(text).then(() => {
+      alert('Текст скопирован! 🎉\n\n(Ссылка не скопирована, так как проект открыт локально. Загрузите файл на хостинг, чтобы делиться ссылками).');
+    }).catch(() => prompt('Скопируй текст:', text));
+    return;
+  }
+  if (navigator.share) {
+    navigator.share({ title: 'Стул Судьбы', text: text, url: url })
+    .then(() => console.log('Успешно поделились'))
+    .catch((error) => console.log('Ошибка шаринга', error));
+  } else {
+    navigator.clipboard.writeText(fullText).then(() => {
+      alert('Предсказание скопировано в буфер обмена! Можешь вставить его в любой мессенджер.');
+    }).catch(err => {
+      prompt('Скопируй текст ниже:', fullText);
+    });
+  }
+}
+
+/* ===== ХЭШ ===== */
+const hash = location.hash;
+if (hash.startsWith('#p')) {
+  const i = parseInt(hash.slice(2), 10);
+  if (i >= 0 && i < HEXAGRAMS.length) {
+    const st = document.getElementById('status');
+    st.textContent = 'Расшифровываю послание из прошлого';
+    st.style.display = 'block';
+    setTimeout(() => {
+      st.style.display = 'none';
+      show(i);
+    }, 1000);
+  }
+}
+
+document.getElementById('file').addEventListener('change', function () {
+  if (!this.files.length) return;
+  const st = document.getElementById('status');
+  st.textContent = 'Считываю пиксели, консультируюсь с духами Ицзина';
+  st.style.display = 'block';
+  playMysticSound();
+  setTimeout(() => {
+    st.style.display = 'none';
+    show(Math.floor(Math.random() * HEXAGRAMS.length));
+  }, 2500);
+});
+</script>
+</body>
+<!-- Блок "Живого артефакта" -->
+<div style="margin-top: 50px; padding: 20px; border-top: 2px dashed #555; text-align: center; position: relative; z-index: 1;">
+    <h3 style="margin-bottom: 10px;">Этот артефакт живой</h3>
+    <p style="font-size: 14px; opacity: 0.8; margin-bottom: 5px;">Текущее время:</p>
+    <div id="live-clock" style="font-size: 22px; font-weight: bold; color: #00E5FF; text-shadow: 0 0 10px rgba(0,229,255,0.5);">
+        Загрузка...
+    </div>
+</div>
+
+<script>
+    function updateClock() {
+        const now = new Date();
+        const timeString = now.toLocaleString('ru-RU', {
+            day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit', second: '2-digit'
+        }); 
+        document.getElementById('live-clock').innerText = timeString;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+</script>
+<!-- Конец блока "Живого артефакта" -->
+</html>
