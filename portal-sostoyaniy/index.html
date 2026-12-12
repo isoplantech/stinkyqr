@@ -41,7 +41,7 @@
   button.warn{border-color:var(--warn);color:var(--warn)}
   .actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.9rem}
   #qr-box{display:flex;flex-direction:column;align-items:center;margin-top:1rem}
-  #qr-canvas{border:10px solid #fff;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.08);image-rendering:pixelated}
+  #qr-canvas{border:10px solid #fff;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.08);max-width:100%;height:auto}
   #qr-string{font-size:.7rem;color:var(--muted);word-break:break-all;margin-top:.5rem;text-align:center;max-width:100%}
   .layer-tag{font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;color:var(--light);margin-bottom:.4rem}
   .hint{font-size:.78rem;color:var(--muted);margin-top:.4rem;font-style:italic}
@@ -82,7 +82,7 @@
 <div class="card" id="qr-card" style="display:none">
   <div class="layer-tag">Ключ</div>
   <div id="qr-box">
-    <canvas id="qr-canvas"></canvas>
+    <img id="qr-image" alt="QR Код" style="display:none; border: 10px solid #fff; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.08); max-width: 100%;">
     <div id="qr-string"></div>
   </div>
   <div class="actions" style="justify-content:center">
@@ -130,198 +130,17 @@
 
 <script>
 /* ============================================================
-   ВСТРОЕННЫЙ ГЕНЕРАТОР QR (байтовый режим, версия 1–4, ECC L)
-   Минимальная реализация: UTF-8 → байты → QR. Без зависимостей.
-   ============================================================ */
-(function(){
-  // --- Полиномы/таблицы для QR версий 1-4, ECC L ---
-  const EC_L = {
-    1:[7,[1,0,0,0,0,0,0,0,0,0]],
-    2:[10,[1,0,0,0,0,0,0,0,0,0]],
-    3:[15,[1,0,0,0,0,0,0,0,0,0]],
-    4:[20,[1,0,0,0,0,0,0,0,0,0]]
-  };
-  // Позиции выравнивания
-  const ALIGN = {1:[],2:[6,18],3:[6,22],4:[6,26]};
-  // Число блоков и кодеков на версию (L)
-  const BLOCKS = {1:[1,26],2:[1,44],3:[1,70],4:[1,100]};
-
-  // GF(256)
-  const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
-  (function(){ let x=1; for(let i=0;i<255;i++){ EXP[i]=x; LOG[x]=i; x<<=1; if(x&0x100) x^=0x11d; } for(let i=255;i<512;i++) EXP[i]=EXP[i-255]; })();
-  const gfMul=(a,b)=> (a===0||b===0)?0:EXP[LOG[a]+LOG[b]];
-
-  function rsGenPoly(deg){
-    let poly=[1];
-    for(let i=0;i<deg;i++){
-      const next=new Array(poly.length+1).fill(0);
-      for(let j=0;j<poly.length;j++){
-        next[j]^=poly[j];
-        next[j+1]^=gfMul(poly[j],EXP[i]);
-      }
-      poly=next;
-    }
-    return poly;
-  }
-  function rsEncode(data, ecLen){
-    const gen=rsGenPoly(ecLen);
-    const res=new Array(data.length+ecLen).fill(0);
-    for(let i=0;i<data.length;i++) res[i]=data[i];
-    for(let i=0;i<data.length;i++){
-      const coef=res[i];
-      if(coef!==0){
-        for(let j=0;j<gen.length;j++) res[i+j]^=gfMul(gen[j],coef);
-      }
-    }
-    return res.slice(data.length);
-  }
-
-  // Кодирование данных (byte mode)
-  function encodeData(bytes, version){
-    const cap=BLOCKS[version][1];
-    const bits=[];
-    const push=(val,len)=>{ for(let i=len-1;i>=0;i--) bits.push((val>>i)&1); };
-    push(0b0100,4); // byte mode
-    push(bytes.length, version<10?8:16);
-    for(const b of bytes) push(b,8);
-    // терминатор
-    const total=cap*8;
-    for(let i=0;i<4 && bits.length<total;i++) bits.push(0);
-    while(bits.length%8) bits.push(0);
-    const data=[];
-    for(let i=0;i<bits.length;i+=8){
-      let v=0; for(let j=0;j<8;j++) v=(v<<1)|bits[i+j];
-      data.push(v);
-    }
-    // паддинг
-    const pad=[0xEC,0x11]; let k=0;
-    while(data.length<cap){ data.push(pad[k++%2]); }
-    return data;
-  }
-
-  function makeMatrix(version, dataCodewords){
-    const size=version*4+17;
-    const m=Array.from({length:size},()=>new Array(size).fill(null));
-    const reserved=Array.from({length:size},()=>new Array(size).fill(false));
-
-    function setFn(r,c,v){ if(r>=0&&r<size&&c>=0&&c<size){ m[r][c]=v; reserved[r][c]=true; } }
-
-    // finder patterns
-    const finder=(r,c)=>{
-      for(let i=-1;i<=7;i++) for(let j=-1;j<=7;j++){
-        const rr=r+i, cc=c+j;
-        if(rr<0||rr>=size||cc<0||cc>=size) continue;
-        const on=(i>=0&&i<=6&&(j===0||j===6))||(j>=0&&j<=6&&(i===0||i===6))||(i>=2&&i<=4&&j>=2&&j<=4);
-        setFn(rr,cc,on?1:0);
-      }
-    };
-    finder(0,0); finder(0,size-7); finder(size-7,0);
-
-    // timing
-    for(let i=8;i<size-8;i++){ setFn(6,i,i%2===0?1:0); setFn(i,6,i%2===0?1:0); }
-
-    // alignment
-    const al=ALIGN[version];
-    for(const r of al) for(const c of al){
-      if(reserved[r]?.[c]) continue;
-      for(let i=-2;i<=2;i++) for(let j=-2;j<=2;j++){
-        const on=(Math.abs(i)===2||Math.abs(j)===2||(i===0&&j===0));
-        setFn(r+i,c+j,on?1:0);
-      }
-    }
-
-    // reserve format areas
-    for(let i=0;i<9;i++){ if(!reserved[8][i]) setFn(8,i,0); if(!reserved[i][8]) setFn(i,8,0); }
-    for(let i=0;i<8;i++){ setFn(8,size-1-i,0); setFn(size-1-i,8,0); }
-    setFn(size-8,8,1); // dark module
-
-    // data placement
-    const ecLen=EC_L[version][0];
-    const ec=rsEncode(dataCodewords,ecLen);
-    const all=dataCodewords.concat(ec);
-    const bits=[];
-    for(const b of all) for(let i=7;i>=0;i--) bits.push((b>>i)&1);
-
-    let bitIdx=0, dir=-1, row=size-1;
-    for(let col=size-1;col>0;col-=2){
-      if(col===6) col--;
-      for(let i=0;i<size;i++){
-        const r=row + dir*i;
-        for(let c=0;c<2;c++){
-          const cc=col-c;
-          if(reserved[r][cc]) continue;
-          if(bitIdx<bits.length){ m[r][cc]=bits[bitIdx++]; }
-          else m[r][cc]=0;
-        }
-      }
-      dir*=-1; row += dir*(size-1);
-    }
-
-    // mask 0: (r+c)%2===0
-    function applyMask(mat){
-      const out=mat.map(row=>row.slice());
-      for(let r=0;r<size;r++) for(let c=0;c<size;c++){
-        if(!reserved[r][c]) out[r][c]^=((r+c)%2===0)?1:0;
-      }
-      return out;
-    }
-    const masked=applyMask(m);
-
-    // format info (L, mask 0): 0b111011111000100
-    const fmt=0b111011111000100;
-    const put=(r,c,v)=>{ if(r>=0&&r<size&&c>=0&&c<size) masked[r][c]=v; };
-    for(let i=0;i<15;i++){
-      const bit=(fmt>>i)&1;
-      // вокруг top-left
-      if(i<6) put(8,i,bit);
-      else if(i<8) put(8,i+1,bit);
-      else put(8,size-15+i,bit);
-      if(i<8) put(size-1-i,8,bit);
-      else put(15-i-1,8,bit);
-    }
-    put(size-8,8,1);
-
-    return masked;
-  }
-
-  function utf8Bytes(str){
-    return Array.from(new TextEncoder().encode(str));
-  }
-
-  window.drawQR = function(canvas, text){
-    const bytes=utf8Bytes(text);
-    let version=1;
-    // capacity L: v1=17, v2=32, v3=53, v4=78 байт данных (approx)
-    const capBytes={1:17,2:32,3:53,4:78};
-    while(version<4 && bytes.length>capBytes[version]) version++;
-    if(bytes.length>capBytes[4]) throw new Error('Слишком длинная строка для встроенного QR (макс ~78 байт UTF-8).');
-    const dataCodewords=encodeData(bytes, version);
-    const matrix=makeMatrix(version, dataCodewords);
-    const n=matrix.length;
-    const scale=6, quiet=4;
-    const px=(n+quiet*2)*scale;
-    canvas.width=px; canvas.height=px;
-    const ctx=canvas.getContext('2d');
-    ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,px,px);
-    ctx.fillStyle='#2b2b28';
-    for(let r=0;r<n;r++) for(let c=0;c<n;c++){
-      if(matrix[r][c]===1){
-        ctx.fillRect((c+quiet)*scale,(r+quiet)*scale,scale,scale);
-      }
-    }
-  };
-})();
-
-/* ============================================================
    ЛОГИКА ПРИЛОЖЕНИЯ
    ============================================================ */
 const $=id=>document.getElementById(id);
 const toastEl=$('toast');
+
 function toast(msg,ms=2400){
   toastEl.textContent=msg; toastEl.classList.add('show');
   clearTimeout(toastEl._t);
   toastEl._t=setTimeout(()=>toastEl.classList.remove('show'),ms);
 }
+
 const todayKey=()=>{ const d=new Date(); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); };
 const load=(k,f)=>{ try{ return JSON.parse(localStorage.getItem(k)) ?? f; }catch(e){ return f; } };
 const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
@@ -340,15 +159,16 @@ $('make-btn').addEventListener('click',()=>{
   if(used===todayKey()){ toast('Сегодня вход уже был. Один QR — один раз в день.'); return; }
 
   const payload=`S|${name}|${action}|${sense}|${todayKey()}`;
-  try{
-    drawQR($('qr-canvas'), payload);
-  }catch(e){
-    toast(e.message, 4000); return;
-  }
+  
+  // Генерация QR через API
+  const img = $('qr-image');
+  img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=' + encodeURIComponent(payload);
+  img.style.display = 'block';
+  
   $('qr-string').textContent=payload;
   $('qr-card').style.display='block';
   $('resp-card').style.display='block';
-  $('qr-canvas').scrollIntoView({behavior:'smooth',block:'center'});
+  $('qr-card').scrollIntoView({behavior:'smooth',block:'center'});
   lastState={name,action,sense};
   toast('Ключ собран. Отсканируй или прочитай строку.');
 });
