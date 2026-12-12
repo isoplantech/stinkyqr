@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#fdfdfb">
+<title>Гексаграмма дня</title>
+<style>
+  body {
+    font-family: Georgia, 'Times New Roman', serif;
+    background: #fdfdfb; color: #2b2b28;
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; min-height: 100vh; margin: 0; padding: 2rem 1rem;
+    text-align: center;
+  }
+  h1 { font-size: 1.4rem; font-weight: 600; letter-spacing: .05em; margin-bottom: 0.5rem; }
+  .sub { font-size: 0.85rem; color: #a89f8e; font-style: italic; margin-bottom: 2rem; }
+  
+  #figure { display: flex; flex-direction: column-reverse; margin-bottom: 2rem; gap: 6px; }
+  .yao { width: 100px; height: 6px; background: #2b2b28; border-radius: 2px; }
+  .yao.broken { background: none; display: flex; justify-content: space-between; }
+  .yao.broken span { width: 44%; height: 6px; background: #2b2b28; border-radius: 2px; }
+  
+  #name { font-size: 1.3rem; margin-bottom: 0.8rem; font-weight: 600; }
+  #line { font-style: italic; color: #6b6558; margin-bottom: 2rem; font-size: 1.1rem; }
+  .muted { color: #a89f8e; font-size: 0.75rem; margin-top: auto; letter-spacing: 0.05em; }
+</style>
+</head>
+<body>
+
+<h1>Гексаграмма дня</h1>
+<div class="sub">Один взгляд. Одна мысль. Один день.</div>
+
+<div id="figure"></div>
+<div id="name"></div>
+<div id="line"></div>
+<div class="muted" id="explain"></div>
+
+<script>
+// Справочник: номер → [название, строка]
+// Пока 16 штук, чтобы было разнообразие
+const HEX = [
+  [1, "Цянь · Творчество", "Начни — и небо подвинется."],
+  [2, "Кунь · Восприятие", "Прими всё, и всё станет почвой."],
+  [3, "Чжунь · Трудность", "Любое начало тугое. Это нормально."],
+  [4, "Мэн · Юность", "Не бойся не знать. Это начало знания."],
+  [5, "Сюй · Ожидание", "Ждать — тоже действие."],
+  [6, "Сун · Спор", "Выигранный спор — маленькая потеря."],
+  [7, "Ши · Войско", "Дисциплина — это забота о себе."],
+  [8, "Би · Содействие", "Держись своих. Остальное приложится."],
+  [9, "Сяо Чу · Малые силы", "Не рвись в бой. Укрепи тыл."],
+  [10, "Ли · Поступь", "Шагай осторожно, но иди."],
+  [11, "Тай · Мир", "Всё на своих местах. Выдохни."],
+  [12, "Пи · Застой", "Не время цвести. Время копить."],
+  [13, "Тун Жэнь · Единомышленники", "Найди тех, кто поймёт."],
+  [14, "Да Ю · Большое владение", "Будь щедрым. Не копи лишнее."],
+  [15, "Цянь · Скромность", "Скромность — это сила без брони."],
+  [16, "Юй · Воодушевление", "Барабаны бьют. Иди в ритме."]
+];
+
+// Берём сегодняшнюю дату
+const now = new Date();
+// Формируем seed из даты (чтобы каждый день была новая)
+const seed = now.getFullYear() * 372 + (now.getMonth() + 1) * 31 + now.getDate();
+
+// Выбираем гексаграмму (по остатку от деления)
+const index = seed % HEX.length;
+const h = HEX[index];
+
+// Рисуем черты (6 линий снизу вверх)
+// Имитируем реальные гексаграммы: сплошные или прерывистые
+// Чтобы линии были динамичными, используем тот же seed
+const box = document.getElementById("figure");
+for (let i = 0; i < 6; i++) {
+  // Магия: используем биты seed, чтобы выбирать сплошную или прерывистую
+  // Это гарантирует, что рисунок будет меняться каждый день
+  const isSolid = ((seed >> i) & 1) === 1;
+  
+  const yao = document.createElement("div");
+  yao.className = "yao" + (isSolid ? "" : " broken");
+  if (!isSolid) yao.innerHTML = "<span></span><span></span>";
+  box.appendChild(yao);
+}
+
+// Показываем текст
+document.getElementById("name").textContent = h[1];
+document.getElementById("line").textContent = "«" + h[2] + "»";
+document.getElementById("explain").textContent =
+  "Дата " + now.toLocaleDateString('ru-RU') +
+  " · Гексаграмма №" + h[0];
+</script>
+</body>
+</html>
