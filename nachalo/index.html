@@ -30,7 +30,6 @@
     transition: background 2s ease, color 2s ease; color: var(--text-main);
   }
 
-  /* ТЕКСТУРА И СВЕЧЕНИЕ */
   body::before {
     content: ''; position: fixed; inset: 0; z-index: 30; pointer-events: none;
     opacity: 0.35; mix-blend-mode: multiply;
@@ -46,7 +45,6 @@
   }
   @keyframes breathe { 0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.7; } 50% { transform: translate(-50%, -50%) scale(1.12); opacity: 1; } }
 
-  /* ЭКРАН ВХОДА */
   #entry-screen {
     position: fixed; inset: 0; background: var(--bg);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -56,35 +54,21 @@
   .entry-text { font-size: 1.2rem; color: var(--text-muted); margin-bottom: 2rem; font-style: italic; text-align: center; animation: fadeUp 1.4s ease both; }
   .entry-streak { font-size: 0.8rem; color: var(--text-light); margin-top: 1.6rem; letter-spacing: 0.05em; animation: fadeUp 1.4s ease 0.3s both; }
 
-  /* КНОПКИ ВХОДА */
   .btn-container { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+  
+  /* Кнопка теперь работает по обычному клику */
   #portal-btn {
     width: 120px; height: 120px; border-radius: 50%; background: none; border: none;
     color: var(--text-muted); font-size: 0.85rem; font-family: inherit; text-transform: uppercase;
     letter-spacing: 0.12em; position: relative; cursor: pointer;
-    user-select: none; -webkit-user-select: none; touch-action: none;
-    animation: fadeUp 1.4s ease 0.15s both;
+    animation: fadeUp 1.4s ease 0.15s both; transition: transform 0.2s;
   }
+  #portal-btn:active { transform: scale(0.95); }
   #portal-btn .ring {
     position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--border);
     animation: drift 5s ease-in-out infinite;
   }
-  #portal-btn svg.progress { position: absolute; inset: -7px; transform: rotate(-90deg); pointer-events: none; }
-  #portal-btn svg.progress circle {
-    fill: none; stroke: var(--text-muted); stroke-width: 2; stroke-linecap: round;
-    stroke-dasharray: 389.6; stroke-dashoffset: 389.6;
-  }
-  #portal-btn.holding svg.progress circle { animation: fill 1.5s linear forwards; }
-  @keyframes fill { to { stroke-dashoffset: 0; } }
   @keyframes drift { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
-
-  /* ТЕСТОВАЯ КНОПКА */
-  #test-btn {
-    font-family: inherit; font-size: 0.8rem; color: var(--text-muted);
-    border: 1px dashed var(--border); border-radius: 999px; padding: 0.4rem 1rem;
-    background: none; cursor: pointer; opacity: 0.6; transition: opacity 0.3s;
-  }
-  #test-btn:hover { opacity: 1; border-color: var(--text-muted); }
 
   /* ЭКРАН КОНТЕНТА */
   #content-screen {
@@ -116,7 +100,6 @@
   .btn:hover { border-color: var(--text-muted); color: var(--text-main); }
   .btn.saved { border-color: #8fbc8f; color: #2e8b57; }
 
-  /* ДНЕВНИК */
   #diary-screen { position: fixed; inset: 0; z-index: 8; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; opacity: 0; pointer-events: none; transition: opacity 0.6s ease, background 2s ease; overflow-y: auto; }
   #diary-screen.open { opacity: 1; pointer-events: auto; }
   .diary-title { font-size: 1.1rem; letter-spacing: 0.25em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.6rem; }
@@ -127,7 +110,6 @@
   .dot.on { background: var(--dot-bg); border-color: var(--dot-bg); color: var(--bg); }
   .dot.today { border-color: var(--text-muted); color: var(--text-muted); animation: breathe 3s ease-in-out infinite; }
 
-  /* МОДАЛКИ И ТОСТ */
   .modal { position: fixed; inset: 0; background: var(--bg); z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.3s, background 2s ease; padding: 1rem; text-align: center; }
   .modal.open { opacity: 1; pointer-events: auto; }
   #qr-canvas { margin: 1.5rem 0; border: 10px solid #fff; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
@@ -145,13 +127,11 @@
   <div id="entry-screen">
     <div class="entry-text">Коснись, чтобы открыть портал</div>
     <div class="btn-container">
+      <!-- Кнопка теперь срабатывает по обычному клику -->
       <button id="portal-btn">
         <span class="ring"></span>
-        <svg class="progress" viewBox="0 0 130 130"><circle cx="65" cy="65" r="62"></circle></svg>
-        ДЕРЖАТЬ
+        ОТКРЫТЬ
       </button>
-      <!-- Кнопка для теста (если удержание не срабатывает) -->
-      <button id="test-btn" onclick="document.getElementById('entry-screen').classList.add('hidden'); document.getElementById('content-screen').classList.add('reveal'); drawHexFigure(h[0]);">Тест: открыть</button>
     </div>
     <div class="entry-streak" id="entry-streak"></div>
   </div>
@@ -187,7 +167,6 @@
     <button class="btn" id="close-diary">Вернуться</button>
   </div>
 
-  <!-- Модалки -->
   <div class="modal" id="export-modal">
     <h2 style="font-weight: 600; color: var(--text-main);">Твой портал в кармане</h2>
     <canvas id="qr-canvas"></canvas>
@@ -272,16 +251,10 @@ function drawHexFigure(num) {
   });
 }
 
-// ---- РИТУАЛ ВХОДА ----
-const portalBtn = document.getElementById('portal-btn');
 const entryScreen = document.getElementById('entry-screen');
 const contentScreen = document.getElementById('content-screen');
-let holdTimer, isHolding = false;
-const entryStreak = document.getElementById('entry-streak');
-const savedStreak = JSON.parse(localStorage.getItem("portal_streak") || '{"count":0}').count;
-if (savedStreak > 1) entryStreak.textContent = "Серия: " + savedStreak + " дн.";
 
-const openPortal = () => {
+function openPortal() {
   const prog = updateProgress();
   drawHexFigure(h[0]);
   entryScreen.classList.add('hidden');
@@ -292,32 +265,12 @@ const openPortal = () => {
   document.getElementById("stats").textContent = "Серия " + prog.streak + " · Собрано " + prog.seen.length + " из 64 · " + rank(prog.seen.length);
   if (prog.isNew) { document.getElementById("new-badge").style.display = "inline-block"; setTimeout(() => { showToast("Новая гексаграмма · " + prog.seen.length + " из 64"); }, 1800); }
   setTimeout(() => contentScreen.classList.add('reveal'), 100);
-};
+}
 
-const startHold = (e) => {
-  if (e.cancelable) e.preventDefault();
-  isHolding = true;
-  portalBtn.classList.add('holding');
-  if (holdTimer) clearTimeout(holdTimer);
-  holdTimer = setTimeout(() => { if (isHolding) openPortal(); }, 1500);
-};
+// ПРОСТОЙ КЛИК ВМЕСТО ДОЛГОГО НАЖАТИЯ
+document.getElementById('portal-btn').addEventListener('click', openPortal);
 
-const endHold = (e) => {
-  if (e && e.cancelable) e.preventDefault();
-  isHolding = false;
-  portalBtn.classList.remove('holding');
-  if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
-};
-
-portalBtn.addEventListener('pointerdown', startHold);
-portalBtn.addEventListener('pointerup', endHold);
-portalBtn.addEventListener('pointerleave', endHold);
-portalBtn.addEventListener('pointercancel', endHold);
-portalBtn.addEventListener('touchstart', startHold, {passive: false});
-portalBtn.addEventListener('touchend', endHold);
-portalBtn.addEventListener('touchcancel', endHold);
-
-// ---- ДНЕВНИК И ОСТАЛЬНОЕ ----
+// Дневник и остальное
 const diaryScreen = document.getElementById('diary-screen');
 document.getElementById('diary-btn').addEventListener('click', () => {
   let seen = JSON.parse(localStorage.getItem("portal_seen") || "[]");
