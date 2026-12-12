@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Мини-портал</title>
+<style>
+  body { font-family: Georgia, serif; background: #fdfdfb; color: #2b2b28;
+         display: flex; flex-direction: column; align-items: center;
+         justify-content: center; min-height: 100vh; margin: 0; padding: 1rem; }
+  .yao { width: 90px; height: 5px; background: #2b2b28; border-radius: 2px; margin: 4px 0; }
+  .yao.broken { background: none; display: flex; justify-content: space-between; }
+  .yao.broken span { width: 42%; height: 5px; background: #2b2b28; border-radius: 2px; }
+  #figure { display: flex; flex-direction: column-reverse; }
+  .muted { color: #a89f8e; font-size: 0.85rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+
+<h2>Гексаграмма дня</h2>
+<div id="figure"></div>
+<div id="name" style="font-size:1.3rem; margin-top:1rem;"></div>
+<div id="line" style="font-style:italic; margin-top:0.5rem;"></div>
+<div class="muted" id="explain"></div>
+
+<script>
+// 1. Справочник: номер → [название, строка]
+// Здесь только 8 штук для примера. В полном коде их 64.
+const HEX = [
+  [1, "Цянь · Творчество", "Начни — и небо подвинется"],
+  [2, "Кунь · Восприятие", "Прими всё, и всё станет почвой"],
+  [3, "Чжунь · Трудность", "Любое начало тугое. Это нормально"],
+  [4, "Мэн · Юность", "Не бойся не знать. Это начало знания"],
+  [5, "Сюй · Ожидание", "Ждать — тоже действие"],
+  [6, "Сун · Спор", "Выигранный спор — маленькая потеря"],
+  [7, "Ши · Войско", "Дисциплина — это забота о себе"],
+  [8, "Би · Содействие", "Держись своих. Остальное приложится"]
+];
+
+// 2. Берём сегодняшнюю дату
+const now = new Date();
+
+// 3. Превращаем дату в число (год*372 + месяц*31 + день)
+const seed = now.getFullYear() * 372 + (now.getMonth() + 1) * 31 + now.getDate();
+
+// 4. Делим на количество гексаграмм с остатком → получаем индекс
+const index = seed % HEX.length;
+
+// 5. Достаём гексаграмму
+const h = HEX[index];
+
+// 6. Рисуем черты: номер переводим в двоичное 6-значное число
+//    "1" = сплошная, "0" = прерывистая
+const bits = h[0].toString(2).padStart(6, "0");
+const box = document.getElementById("figure");
+bits.split("").forEach(bit => {
+  const yao = document.createElement("div");
+  yao.className = "yao" + (bit === "1" ? "" : " broken");
+  if (bit === "0") yao.innerHTML = "<span></span><span></span>";
+  box.appendChild(yao);
+});
+
+// 7. Показываем текст
+document.getElementById("name").textContent = h[1];
+document.getElementById("line").textContent = "«" + h[2] + "»";
+document.getElementById("explain").textContent =
+  "Дата " + now.toLocaleDateString() +
+  " → seed = " + seed +
+  " → остаток от деления на " + HEX.length + " = " + index +
+  " → гексаграмма №" + h[0];
+</script>
+</body>
+</html> это как бы основа?
