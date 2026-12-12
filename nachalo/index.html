@@ -94,13 +94,12 @@
 
   /* КНОПКА ВХОДА */
   #portal-btn {
-    width: 110px; height: 110px; border-radius: 50%;
+    width: 120px; height: 120px; border-radius: 50%;
     background: none; border: none; color: var(--text-muted);
     font-size: 0.85rem; font-family: inherit; text-transform: uppercase;
     letter-spacing: 0.12em; position: relative; cursor: pointer;
     animation: fadeUp 1.4s ease 0.15s both;
-    user-select: none; /* Защита от выделения */
-    -webkit-user-select: none;
+    user-select: none; -webkit-user-select: none; touch-action: none; /* Важно для телефона */
   }
   #portal-btn .ring {
     position: absolute; inset: 0; border-radius: 50%;
@@ -111,13 +110,12 @@
     position: absolute; inset: -7px; transform: rotate(-90deg); pointer-events: none;
   }
   #portal-btn svg.progress circle {
-    fill: none; stroke: var(--text-muted); stroke-width: 1.5;
+    fill: none; stroke: var(--text-muted); stroke-width: 2;
     stroke-linecap: round; stroke-dasharray: 389.6; stroke-dashoffset: 389.6;
   }
   #portal-btn.holding svg.progress circle { animation: fill 1.5s linear forwards; }
   @keyframes fill { to { stroke-dashoffset: 0; } }
   @keyframes drift { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
-  #portal-btn:active .ring { transform: scale(0.94); }
 
   /* ЭКРАН КОНТЕНТА */
   #content-screen {
@@ -452,7 +450,7 @@ function drawHexFigure(num) {
   });
 }
 
-// ---- РИТУАЛ ВХОДА (ИСПРАВЛЕННЫЙ) ----
+// ---- РИТУАЛ ВХОДА (МАКСИМАЛЬНО НАДЕЖНЫЙ) ----
 const portalBtn = document.getElementById('portal-btn');
 const entryScreen = document.getElementById('entry-screen');
 const contentScreen = document.getElementById('content-screen');
@@ -479,27 +477,51 @@ const openPortal = () => {
   if (navigator.vibrate) navigator.vibrate(200);
 };
 
+// Универсальная функция начала нажатия
 const startHold = (e) => {
-  e.preventDefault(); // Блокируем стандартное выделение
+  if (e.cancelable) e.preventDefault(); // Блокируем контекстное меню
   isHolding = true;
   portalBtn.classList.add('holding');
-  holdTimer = setTimeout(() => { if (isHolding) openPortal(); }, 1500);
+  
+  // Убираем старый таймер, если он был
+  if (holdTimer) clearTimeout(holdTimer);
+  
+  holdTimer = setTimeout(() => { 
+    if (isHolding) openPortal(); 
+  }, 1500); // 1.5 секунды
 };
 
+// Универсальная функция конца нажатия
 const endHold = (e) => {
-  if (e) e.preventDefault();
+  if (e && e.cancelable) e.preventDefault();
   isHolding = false;
-  clearTimeout(holdTimer);
   portalBtn.classList.remove('holding');
+  if (holdTimer) {
+    clearTimeout(holdTimer);
+    holdTimer = null;
+  }
 };
 
-// Обработчики для мыши и тача
+// Вешаем обработчики на все возможные события (мышь, тач, перо)
 portalBtn.addEventListener('mousedown', startHold);
-portalBtn.addEventListener('mouseup', endHold);
-portalBtn.addEventListener('mouseleave', endHold);
 portalBtn.addEventListener('touchstart', startHold, {passive: false});
+portalBtn.addEventListener('pointerdown', startHold);
+
+portalBtn.addEventListener('mouseup', endHold);
 portalBtn.addEventListener('touchend', endHold);
+portalBtn.addEventListener('pointerup', endHold);
+portalBtn.addEventListener('mouseleave', endHold);
 portalBtn.addEventListener('touchcancel', endHold);
+portalBtn.addEventListener('pointercancel', endHold);
+
+// СТРАХОВКА: Если долгое нажатие не сработало (для теста), обычный клик откроет портал
+portalBtn.addEventListener('click', (e) => {
+  // Если таймер уже сработал и портал открыт, ничего не делаем
+  if (entryScreen.classList.contains('hidden')) return;
+  // Если это был долгий клик, openPortal уже вызван. 
+  // Если нет, и пользователь просто кликнул, мы можем раскомментировать строку ниже для отладки:
+  // openPortal(); 
+});
 
 // ---- Дневник ----
 const diaryScreen = document.getElementById('diary-screen');
