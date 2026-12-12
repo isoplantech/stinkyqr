@@ -62,10 +62,9 @@
     pointer-events: none; opacity: 0.35; mix-blend-mode: multiply;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
   }
-  /* ночью зерно светится, а не затемняет */
   body.night::before { mix-blend-mode: screen; opacity: 0.15; }
 
-  /* ХОЛСТ ДЛЯ ПЫЛИНОК — ПОВЕРХ ЭКРАНА ВХОДА */
+  /* ХОЛСТ ДЛЯ ПЫЛИНОК */
   #dust-canvas {
     position: fixed; inset: 0; pointer-events: none; z-index: 11;
   }
@@ -100,6 +99,8 @@
     font-size: 0.85rem; font-family: inherit; text-transform: uppercase;
     letter-spacing: 0.12em; position: relative; cursor: pointer;
     animation: fadeUp 1.4s ease 0.15s both;
+    user-select: none; /* Защита от выделения */
+    -webkit-user-select: none;
   }
   #portal-btn .ring {
     position: absolute; inset: 0; border-radius: 50%;
@@ -267,7 +268,7 @@
 // ==========================================
 // НОЧНАЯ ТЕМА (ПРОВЕРКА ВРЕМЕНИ)
 // ==========================================
-let dustColor = "168, 159, 142"; // кэш цвета пылинок
+let dustColor = "168, 159, 142";
 
 function checkTheme() {
   const hour = new Date().getHours();
@@ -284,7 +285,7 @@ checkTheme();
 setInterval(checkTheme, 60000);
 
 // ==========================================
-// ПЫЛИНКИ В ЛУЧЕ СВЕТА
+// ПЫЛИНКИ
 // ==========================================
 const canvas = document.getElementById('dust-canvas');
 const ctx = canvas.getContext('2d');
@@ -431,13 +432,14 @@ function updateProgress() {
 
 const RANKS = [[64,"Полнота"],[40,"Хранитель"],[20,"Созерцающий"],[8,"Практик"],[1,"Ищущий"]];
 const rank = n => { for (const [lim, name] of RANKS) if (n >= lim) return name; return "Ищущий"; };
+
 function showToast(text, ms) {
   const toast = document.getElementById("toast");
   toast.textContent = text; toast.classList.add("show");
   setTimeout(() => toast.classList.remove("show"), ms || 2600);
 }
 
-// ---- Рисуем черты гексаграммы ----
+// ---- Рисуем черты ----
 function drawHexFigure(num) {
   const box = document.getElementById("hexfigure");
   box.innerHTML = "";
@@ -450,7 +452,7 @@ function drawHexFigure(num) {
   });
 }
 
-// ---- Ритуал ----
+// ---- РИТУАЛ ВХОДА (ИСПРАВЛЕННЫЙ) ----
 const portalBtn = document.getElementById('portal-btn');
 const entryScreen = document.getElementById('entry-screen');
 const contentScreen = document.getElementById('content-screen');
@@ -478,23 +480,26 @@ const openPortal = () => {
 };
 
 const startHold = (e) => {
-  e.preventDefault();
+  e.preventDefault(); // Блокируем стандартное выделение
   isHolding = true;
   portalBtn.classList.add('holding');
   holdTimer = setTimeout(() => { if (isHolding) openPortal(); }, 1500);
 };
 
-const endHold = () => {
+const endHold = (e) => {
+  if (e) e.preventDefault();
   isHolding = false;
   clearTimeout(holdTimer);
   portalBtn.classList.remove('holding');
 };
 
+// Обработчики для мыши и тача
 portalBtn.addEventListener('mousedown', startHold);
-portalBtn.addEventListener('touchstart', startHold, {passive: false});
 portalBtn.addEventListener('mouseup', endHold);
-portalBtn.addEventListener('touchend', endHold);
 portalBtn.addEventListener('mouseleave', endHold);
+portalBtn.addEventListener('touchstart', startHold, {passive: false});
+portalBtn.addEventListener('touchend', endHold);
+portalBtn.addEventListener('touchcancel', endHold);
 
 // ---- Дневник ----
 const diaryScreen = document.getElementById('diary-screen');
@@ -537,13 +542,12 @@ const exportModal = document.getElementById('export-modal');
 const importModal = document.getElementById('import-modal');
 const qrCanvas = document.getElementById('qr-canvas');
 let html5QrCode;
-let scanning = false; // свой флаг вместо ненадёжного isScanning
+let scanning = false;
 
 document.getElementById('export-btn').addEventListener('click', () => {
   const seen = JSON.parse(localStorage.getItem("portal_seen") || "[]");
   const st = JSON.parse(localStorage.getItem("portal_streak") || '{"count":0}').count;
   const dataStr = "P1|" + seen.join(",") + "|" + st;
-  // Всегда тёмный на белом — читается любым сканером
   QRCode.toCanvas(qrCanvas, dataStr, { width: 250, margin: 1, color: { dark: '#2b2b28', light: '#ffffff' } }, function (error) {
     if (error) console.error(error);
     exportModal.classList.add('open');
