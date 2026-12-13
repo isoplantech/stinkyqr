@@ -129,7 +129,8 @@
   <div id="entry-screen">
     <div class="entry-text">Коснись, чтобы открыть портал</div>
     <div class="btn-container">
-     <button id="portal-btn" onclick="openPortal()">
+      <!-- Прямой вызов функции onclick (самый надежный метод) -->
+      <button id="portal-btn" onclick="openPortal()">
         <span class="ring"></span>
         ОТКРЫТЬ
       </button>
@@ -181,7 +182,6 @@
   <div id="toast"></div>
 
 <script>
-alert("Скрипт загрузился!");
 // ==========================================
 // ЗАЩИЩЁННОЕ ХРАНИЛИЩЕ
 // ==========================================
@@ -288,6 +288,7 @@ function drawHexFigure(num) {
 const entryScreen = document.getElementById('entry-screen');
 const contentScreen = document.getElementById('content-screen');
 
+// ГЛАВНАЯ ФУНКЦИЯ (вызывается напрямую из HTML через onclick)
 function openPortal() {
   try {
     const prog = updateProgress();
@@ -312,19 +313,6 @@ function openPortal() {
     showToast("Ошибка: " + err.message);
   }
 }
-
-// Самый надежный обработчик для телефонов и ПК
-const portalBtn = document.getElementById('portal-btn');
-let opened = false;
-
-function triggerPortal(e) {
-  if (e) e.preventDefault();
-  if (opened) return;
-  opened = true;
-  openPortal();
-}
-
-portalBtn.addEventListener('pointerdown', triggerPortal, { passive: false });
 
 // ==========================================
 // ДНЕВНИК, ЭКСПОРТ, ИМПОРТ
