@@ -2,7 +2,6 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<!-- Убрали maximum-scale и user-scalable, чтобы не мешать жестам на Android -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#fdfdfb">
 <title>Портал дня</title>
@@ -22,7 +21,11 @@
     --glow: rgba(138, 131, 117, 0.12); --dust: 200, 195, 185; --toast-bg: #e8e4dc; --toast-text: #121211;
   }
 
-  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  * {
+    margin: 0; padding: 0; box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
   html, body { height: 100%; }
   body {
     background: var(--bg); font-family: 'Cormorant Garamond', serif;
@@ -56,17 +59,21 @@
   .entry-streak { font-size: 0.8rem; color: var(--text-light); margin-top: 1.6rem; letter-spacing: 0.05em; animation: fadeUp 1.4s ease 0.3s both; }
 
   .btn-container { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
-  
-  #portal-btn {
-    width: 140px; height: 140px; border-radius: 50%; background: none; border: 1.5px solid var(--border);
-    color: var(--text-muted); font-size: 0.9rem; font-family: inherit; text-transform: uppercase;
-    letter-spacing: 0.12em; position: relative; cursor: pointer;
-    animation: fadeUp 1.4s ease 0.15s both; transition: transform 0.2s, border-color 0.3s;
-    touch-action: manipulation; /* Отключает задержку двойного тапа */
-  }
-  #portal-btn:active { transform: scale(0.95); border-color: var(--text-muted); }
 
-  /* ЭКРАН КОНТЕНТА */
+  #portal-btn {
+    width: 120px; height: 120px; border-radius: 50%; background: none; border: none;
+    color: var(--text-muted); font-size: 0.85rem; font-family: inherit; text-transform: uppercase;
+    letter-spacing: 0.12em; position: relative; cursor: pointer;
+    animation: fadeUp 1.4s ease 0.15s both; transition: transform 0.2s;
+    touch-action: manipulation;
+  }
+  #portal-btn:active { transform: scale(0.95); }
+  #portal-btn .ring {
+    position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--border);
+    animation: drift 5s ease-in-out infinite;
+  }
+  @keyframes drift { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+
   #content-screen {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     width: 100%; max-width: 500px; opacity: 0; transition: opacity 1.6s ease; z-index: 2;
@@ -82,7 +89,8 @@
   .yao { width: 92px; height: 5px; border-radius: 2px; background: var(--text-main); opacity: 0.82; animation: fadeUp 0.8s ease both; transition: background 2s ease; }
   .yao.broken { background: none; display: flex; justify-content: space-between; }
   .yao.broken span { display: block; width: 42%; height: 5px; border-radius: 2px; background: var(--text-main); opacity: 0.82; transition: background 2s ease; }
-  .yao:nth-child(1) { animation-delay: 0.35s; } .yao:nth-child(2) { animation-delay: 0.45s; } .yao:nth-child(3) { animation-delay: 0.55s; } .yao:nth-child(4) { animation-delay: 0.65s; } .yao:nth-child(5) { animation-delay: 0.75s; } .yao:nth-child(6) { animation-delay: 0.85s; }
+  .yao:nth-child(1) { animation-delay: 0.35s; } .yao:nth-child(2) { animation-delay: 0.45s; } .yao:nth-child(3) { animation-delay: 0.55s; }
+  .yao:nth-child(4) { animation-delay: 0.65s; } .yao:nth-child(5) { animation-delay: 0.75s; } .yao:nth-child(6) { animation-delay: 0.85s; }
 
   .glyph { font-size: 1.1rem; color: var(--text-muted); margin-bottom: 0.4rem; letter-spacing: 0.15em; animation: fadeUp 0.9s ease 0.55s both; }
   .name { font-size: 1.4rem; font-weight: 600; color: var(--text-main); margin-bottom: 1.6rem; letter-spacing: 0.05em; text-align: center; animation: fadeUp 0.9s ease 0.65s both; }
@@ -119,14 +127,19 @@
   <div class="glow"></div>
   <canvas id="dust-canvas"></canvas>
 
+  <!-- Экран входа -->
   <div id="entry-screen">
     <div class="entry-text">Коснись, чтобы открыть портал</div>
     <div class="btn-container">
-      <button id="portal-btn">ОТКРЫТЬ</button>
+      <button id="portal-btn">
+        <span class="ring"></span>
+        ОТКРЫТЬ
+      </button>
     </div>
     <div class="entry-streak" id="entry-streak"></div>
   </div>
 
+  <!-- Экран с гексаграммой -->
   <div id="content-screen">
     <div class="badge" id="new-badge" style="display:none">Новая</div>
     <div class="label">Портал дня</div>
@@ -144,6 +157,7 @@
     </div>
   </div>
 
+  <!-- Дневник -->
   <div id="diary-screen">
     <div class="diary-title">Дневник искателя</div>
     <div class="diary-rank" id="diary-rank"></div>
@@ -170,13 +184,36 @@
 
 <script>
 // ==========================================
-// ЛОГИКА (ИСПРАВЛЕННАЯ ПО СОВЕТУ АЛИСЫ)
+// ЗАЩИЩЁННОЕ ХРАНИЛИЩЕ
+// Если localStorage недоступен (приватный режим, старый WebView) — работаем в памяти
+// ==========================================
+const memStore = {};
+function getLS(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw === null ? fallback : JSON.parse(raw);
+  } catch (e) {
+    return (key in memStore) ? memStore[key] : fallback;
+  }
+}
+function setLS(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); }
+  catch (e) { memStore[key] = val; }
+}
+
+// ==========================================
+// НОЧНАЯ ТЕМА И ПЫЛИНКИ
 // ==========================================
 let dustColor = "168, 159, 142";
 function checkTheme() {
   const hour = new Date().getHours();
-  if (hour >= 20 || hour < 7) { document.body.classList.add('night'); document.querySelector('meta[name="theme-color"]').setAttribute('content', '#121211'); }
-  else { document.body.classList.remove('night'); document.querySelector('meta[name="theme-color"]').setAttribute('content', '#fdfdfb'); }
+  if (hour >= 20 || hour < 7) {
+    document.body.classList.add('night');
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', '#121211');
+  } else {
+    document.body.classList.remove('night');
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', '#fdfdfb');
+  }
   dustColor = getComputedStyle(document.body).getPropertyValue('--dust').trim();
 }
 checkTheme();
@@ -198,7 +235,12 @@ for (let i = 0; i < 60; i++) particles.push(new Dust());
 function animate() { ctx.clearRect(0, 0, w, h); particles.forEach(p => { p.update(); p.draw(); }); requestAnimationFrame(animate); }
 animate();
 
-const HEX = [[1,"Цянь · Творчество","Начни — и небо подвинется"],[2,"Кунь · Восприятие","Прими всё, и всё станет почвой"],[3,"Чжунь · Трудность","Любое начало тугое. Это нормально"],[4,"Мэн · Юность","Не бойся не знать. Это начало знания"],[5,"Сюй · Ожидание","Ждать — тоже действие"],[6,"Сун · Спор","Выигранный спор — маленькая потеря"],[7,"Ши · Войско","Дисциплина — это забота о себе"],[8,"Би · Содействие","Держись своих. Остальное приложится"],[9,"Сяо Чу · Воспитание малым","Малые силы копят большое"],[10,"Ли · Шествие","Ступай аккуратно: под ногами хвост тигра"],[11,"Тай · Расцвет","Всё сходится. Запомни этот день"],[12,"Пи · Упадок","Не время говорить. Время хранить"],[13,"Тун Жэнь · Содружество","Люди на твоей стороне — уже богатство"],[14,"Да Ю · Обладание","Не всё имеющееся нужно уносить"],[15,"Цянь · Смирение","Смирение — не слабость, а тишина"],[16,"Юй · Вольность","Радость не надо заслуживать"],[17,"Суй · Последование","Иногда идти за кем-то — это путь"],[18,"Гу · Исправление","Старое разложилось — приведи в порядок"],[19,"Линь · Возвышение","Подойди ближе. Дело ждёт"],[20,"Гуань · Созерцание","Посмотри на свою жизнь как чужой"],[21,"Ши Хэ · Стиснутые зубы","Препятствие твёрдое — укуси и пройди"],[22,"Би · Изящество","Красота — это форма внимания"],[23,"Бо · Разрушение","Отпадает лишнее"],[24,"Фу · Возврат","Всё возвращается на круг своя"],[25,"У Ван · Беспорочность","Сделай просто, без задней мысли"],[26,"Да Чу · Великое воспитание","Копи, а не трать силы"],[27,"И · Питание","Следи, чем питаешь тело и голову"],[28,"Да Го · Переполнение","Балка прогибается. Убери лишнее"],[29,"Кань · Бездна","Яма — это тоже дорога, просто вниз"],[30,"Ли · Сияние","Свет вторичен. Первичен огонь"],[31,"Сянь · Влияние","Чувствуй раньше, чем поймёшь"],[32,"Хэн · Постоянство","Скучное постоянство — самая редкая сила"],[33,"Дунь · Отступление","Отойти вовремя — тоже победа"],[34,"Да Чжуан · Мощь","Сила без срока — просто шум"],[35,"Цзинь · Подъём","Двигайся вверх, но как солнце: незаметно"],[36,"Мин И · Поражение света","Прячи свет, не гаси его"],[37,"Цзя Жэнь · Семья","Дом начинается с твоего тона"],[38,"Куй · Разлад","Разногласие — не враг, а зеркало"],[39,"Цзянь · Препятствие","Упёрся в стену — поверни, не лбом"],[40,"Цзе · Освобождение","Узел развязывается, если тянуть в верную сторону"],[41,"Сунь · Убыль","Отними от себя лишнее — и увидишь суть"],[42,"И · Прибавление","Давать — не уменьшаться"],[43,"Гуай · Решимость","Отрежь сомнение одним движением"],[44,"Гоу · Встреча","Случайная встреча — не случайна"],[45,"Цуй · Собрание","Люди собираются вокруг тепла"],[46,"Шэн · Восхождение","Расти как дерево: медленно и в одну сторону"],[47,"Кунь · Истощение","Дно тоже точка опоры"],[48,"Цзин · Колодец","Не меняй колодец — меняй ведро"],[49,"Гэ · Смена","День смены начинается как обычный"],[50,"Дин · Треножник","Переваривай, а не глотай"],[51,"Чжэнь · Гром","Грохот — знак, что ты жив"],[52,"Гэнь · Гора","Остановись. Этого достаточно"],[53,"Цзянь · Постепенность","Медленно входить — значит войти"],[54,"Гуй Мэй · Брак","Прими свою роль — и найдёшь в ней свободу"],[55,"Фэн · Изобилие","Полдень пройдёт. Успей увидеть"],[56,"Люй · Странствие","В чужом месте ты — гость себе"],[57,"Сунь · Проникновение","Ветер входит без стука"],[58,"Дуй · Радость","Радость — это обмен, не накопление"],[59,"Хуань · Развеивание","Размой то, что застыло"],[60,"Цзе · Ограничение","Граница — не клетка, а берег"],[61,"Чжун Фу · Искренность","Скажи правду хотя бы себе"],[62,"Сяо Го · Малый перевес","Лети низко. Это безопаснее"],[63,"Цзи Цзи · Завершённость","Завершённое — уже начатое"],[64,"Вэй Цзи · Незавершённость","Не окончено — значит живо"]];
+// ==========================================
+// ЛОГИКА ГЕКСАГРАММ
+// ==========================================
+const HEX = [
+[1,"Цянь · Творчество","Начни — и небо подвинется"],[2,"Кунь · Восприятие","Прими всё, и всё станет почвой"],[3,"Чжунь · Трудность","Любое начало тугое. Это нормально"],[4,"Мэн · Юность","Не бойся не знать. Это начало знания"],[5,"Сюй · Ожидание","Ждать — тоже действие"],[6,"Сун · Спор","Выигранный спор — маленькая потеря"],[7,"Ши · Войско","Дисциплина — это забота о себе"],[8,"Би · Содействие","Держись своих. Остальное приложится"],[9,"Сяо Чу · Воспитание малым","Малые силы копят большое"],[10,"Ли · Шествие","Ступай аккуратно: под ногами хвост тигра"],[11,"Тай · Расцвет","Всё сходится. Запомни этот день"],[12,"Пи · Упадок","Не время говорить. Время хранить"],[13,"Тун Жэнь · Содружество","Люди на твоей стороне — уже богатство"],[14,"Да Ю · Обладание","Не всё имеющееся нужно уносить"],[15,"Цянь · Смирение","Смирение — не слабость, а тишина"],[16,"Юй · Вольность","Радость не надо заслуживать"],[17,"Суй · Последование","Иногда идти за кем-то — это путь"],[18,"Гу · Исправление","Старое разложилось — приведи в порядок"],[19,"Линь · Возвышение","Подойди ближе. Дело ждёт"],[20,"Гуань · Созерцание","Посмотри на свою жизнь как чужой"],[21,"Ши Хэ · Стиснутые зубы","Препятствие твёрдое — укуси и пройди"],[22,"Би · Изящество","Красота — это форма внимания"],[23,"Бо · Разрушение","Отпадает лишнее"],[24,"Фу · Возврат","Всё возвращается на круг своя"],[25,"У Ван · Беспорочность","Сделай просто, без задней мысли"],[26,"Да Чу · Великое воспитание","Копи, а не трать силы"],[27,"И · Питание","Следи, чем питаешь тело и голову"],[28,"Да Го · Переполнение","Балка прогибается. Убери лишнее"],[29,"Кань · Бездна","Яма — это тоже дорога, просто вниз"],[30,"Ли · Сияние","Свет вторичен. Первичен огонь"],[31,"Сянь · Влияние","Чувствуй раньше, чем поймёшь"],[32,"Хэн · Постоянство","Скучное постоянство — самая редкая сила"],[33,"Дунь · Отступление","Отойти вовремя — тоже победа"],[34,"Да Чжуан · Мощь","Сила без срока — просто шум"],[35,"Цзинь · Подъём","Двигайся вверх, но как солнце: незаметно"],[36,"Мин И · Поражение света","Прячи свет, не гаси его"],[37,"Цзя Жэнь · Семья","Дом начинается с твоего тона"],[38,"Куй · Разлад","Разногласие — не враг, а зеркало"],[39,"Цзянь · Препятствие","Упёрся в стену — поверни, не лбом"],[40,"Цзе · Освобождение","Узел развязывается, если тянуть в верную сторону"],[41,"Сунь · Убыль","Отними от себя лишнее — и увидишь суть"],[42,"И · Прибавление","Давать — не уменьшаться"],[43,"Гуай · Решимость","Отрежь сомнение одним движением"],[44,"Гоу · Встреча","Случайная встреча — не случайна"],[45,"Цуй · Собрание","Люди собираются вокруг тепла"],[46,"Шэн · Восхождение","Расти как дерево: медленно и в одну сторону"],[47,"Кунь · Истощение","Дно тоже точка опоры"],[48,"Цзин · Колодец","Не меняй колодец — меняй ведро"],[49,"Гэ · Смена","День смены начинается как обычный"],[50,"Дин · Треножник","Переваривай, а не глотай"],[51,"Чжэнь · Гром","Грохот — знак, что ты жив"],[52,"Гэнь · Гора","Остановись. Этого достаточно"],[53,"Цзянь · Постепенность","Медленно входить — значит войти"],[54,"Гуй Мэй · Брак","Прими свою роль — и найдёшь в ней свободу"],[55,"Фэн · Изобилие","Полдень пройдёт. Успей увидеть"],[56,"Люй · Странствие","В чужом месте ты — гость себе"],[57,"Сунь · Проникновение","Ветер входит без стука"],[58,"Дуй · Радость","Радость — это обмен, не накопление"],[59,"Хуань · Развеивание","Размой то, что застыло"],[60,"Цзе · Ограничение","Граница — не клетка, а берег"],[61,"Чжун Фу · Искренность","Скажи правду хотя бы себе"],[62,"Сяо Го · Малый перевес","Лети низко. Это безопаснее"],[63,"Цзи Цзи · Завершённость","Завершённое — уже начатое"],[64,"Вэй Цзи · Незавершённость","Не окончено — значит живо"]
+];
 
 const MONTHS = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
 const now = new Date();
@@ -206,24 +248,33 @@ const seed = now.getFullYear() * 372 + (now.getMonth() + 1) * 31 + now.getDate()
 const h = HEX[seed % HEX.length];
 const dateKey = dt => dt.getFullYear() + "-" + dt.getMonth() + "-" + dt.getDate();
 
+function showToast(text, ms) {
+  const toast = document.getElementById("toast");
+  toast.textContent = text;
+  toast.classList.add("show");
+  setTimeout(() => toast.classList.remove("show"), ms || 2600);
+}
+
 function updateProgress() {
   const t = new Date(); const y = new Date(); y.setDate(y.getDate() - 1);
-  let st = JSON.parse(localStorage.getItem("portal_streak") || '{"last":"","count":0}');
-  if (st.last === dateKey(t)) { } else if (st.last === dateKey(y)) { st.count += 1; } else { st.count = 1; }
+  let st = getLS("portal_streak", { last: "", count: 0 });
+  if (st.last === dateKey(t)) { /* сегодня уже открывали — серия не меняется */ }
+  else if (st.last === dateKey(y)) { st.count += 1; }
+  else { st.count = 1; }
   st.last = dateKey(t);
-  localStorage.setItem("portal_streak", JSON.stringify(st));
-  let seen = JSON.parse(localStorage.getItem("portal_seen") || "[]");
+  setLS("portal_streak", st);
+
+  let seen = getLS("portal_seen", []);
   const isNew = !seen.includes(h[0]);
   if (isNew) seen.push(h[0]);
-  localStorage.setItem("portal_seen", JSON.stringify(seen));
+  setLS("portal_seen", seen);
+
   return { streak: st.count, seen: seen, isNew: isNew };
 }
 
 const RANKS = [[64,"Полнота"],[40,"Хранитель"],[20,"Созерцающий"],[8,"Практик"],[1,"Ищущий"]];
 const rank = n => { for (const [lim, name] of RANKS) if (n >= lim) return name; return "Ищущий"; };
-function showToast(text, ms) { const toast = document.getElementById("toast"); toast.textContent = text; toast.classList.add("show"); setTimeout(() => toast.classList.remove("show"), ms || 2600); }
 
-// ФУНКЦИЯ ОТРИСОВКИ
 function drawHexFigure(num) {
   const box = document.getElementById("hexfigure");
   box.innerHTML = "";
@@ -240,57 +291,84 @@ const entryScreen = document.getElementById('entry-screen');
 const contentScreen = document.getElementById('content-screen');
 
 function openPortal() {
-  const prog = updateProgress();
-  drawHexFigure(h[0]);
-  entryScreen.classList.add('hidden');
-  document.getElementById("glyph").textContent = "Гексаграмма " + h[0];
-  document.getElementById("name").textContent = h[1];
-  document.getElementById("line").textContent = "\u00ab" + h[2] + "\u00bb";
-  document.getElementById("date").textContent = now.getDate() + " " + MONTHS[now.getMonth()] + " " + now.getFullYear();
-  document.getElementById("stats").textContent = "Серия " + prog.streak + " · Собрано " + prog.seen.length + " из 64 · " + rank(prog.seen.length);
-  if (prog.isNew) { document.getElementById("new-badge").style.display = "inline-block"; setTimeout(() => { showToast("Новая гексаграмма · " + prog.seen.length + " из 64"); }, 1800); }
-  setTimeout(() => contentScreen.classList.add('reveal'), 100);
+  try {
+    const prog = updateProgress();
+    drawHexFigure(h[0]);
+    entryScreen.classList.add('hidden');
+    document.getElementById("glyph").textContent = "Гексаграмма " + h[0];
+    document.getElementById("name").textContent = h[1];
+    document.getElementById("line").textContent = "\u00ab" + h[2] + "\u00bb";
+    document.getElementById("date").textContent = now.getDate() + " " + MONTHS[now.getMonth()] + " " + now.getFullYear();
+    document.getElementById("stats").textContent = "Серия " + prog.streak + " · Собрано " + prog.seen.length + " из 64 · " + rank(prog.seen.length);
+
+    const streakEl = document.getElementById('entry-streak');
+    if (prog.streak > 1) streakEl.textContent = "Серия: " + prog.streak;
+
+    if (prog.isNew) {
+      document.getElementById("new-badge").style.display = "inline-block";
+      setTimeout(() => showToast("Новая гексаграмма · " + prog.seen.length + " из 64"), 1800);
+    }
+    setTimeout(() => contentScreen.classList.add('reveal'), 100);
+  } catch (err) {
+    console.error(err);
+    showToast("Ошибка: " + err.message);
+  }
 }
 
-// СТРАХОВКА ОТ АЛИСЫ (Двойной вызов для надежности)
+// Клик + тач-страховка. Флаг не даёт порталу открыться дважды
 const portalBtn = document.getElementById('portal-btn');
 let opened = false;
-function tryOpen() {
-  if (opened) return;
-  opened = true;
-  openPortal();
-}
+function tryOpen() { if (opened) return; opened = true; openPortal(); }
 portalBtn.addEventListener('click', tryOpen);
 portalBtn.addEventListener('touchend', function(e) {
   e.preventDefault();
   tryOpen();
 }, { passive: false });
 
-// ОСТАЛЬНАЯ ЛОГИКА
+// ==========================================
+// ДНЕВНИК, ЭКСПОРТ, ИМПОРТ
+// ==========================================
 const diaryScreen = document.getElementById('diary-screen');
+
 document.getElementById('diary-btn').addEventListener('click', () => {
-  let seen = JSON.parse(localStorage.getItem("portal_seen") || "[]");
-  const st = JSON.parse(localStorage.getItem("portal_streak") || '{"count":0}').count;
-  document.getElementById("diary-rank").textContent = rank(seen.length);
-  document.getElementById("diary-sub").textContent = "Собрано " + seen.length + " из 64" + (st > 1 ? " · Серия: " + st + " дней" : "");
-  let html = "";
-  for (let i = 1; i <= 64; i++) { html += '<div class="dot' + (seen.includes(i) ? " on" : (i === h[0] ? " today" : "")) + '">' + (seen.includes(i) ? i : "·") + '</div>'; }
-  document.getElementById("diary-grid").innerHTML = html;
-  diaryScreen.classList.add('open');
+  try {
+    let seen = getLS("portal_seen", []);
+    const st = getLS("portal_streak", { count: 0 }).count;
+    document.getElementById("diary-rank").textContent = rank(seen.length);
+    document.getElementById("diary-sub").textContent = "Собрано " + seen.length + " из 64" + (st > 1 ? " · Серия: " + st + " дней" : "");
+    let html = "";
+    for (let i = 1; i <= 64; i++) {
+      html += '<div class="dot' + (seen.includes(i) ? " on" : (i === h[0] ? " today" : "")) + '">' + (seen.includes(i) ? i : "·") + '</div>';
+    }
+    document.getElementById("diary-grid").innerHTML = html;
+    diaryScreen.classList.add('open');
+  } catch (err) { showToast("Ошибка: " + err.message); }
 });
+
 document.getElementById('close-diary').addEventListener('click', () => diaryScreen.classList.remove('open'));
+
 document.getElementById('save-btn').addEventListener('click', function() {
-  const saved = JSON.parse(localStorage.getItem('portal_diary') || '[]');
-  if (!saved.find(item => item.date === now.toDateString())) {
-    saved.push({ date: now.toDateString(), hexNum: h[0], name: h[1], text: h[2] });
-    localStorage.setItem('portal_diary', JSON.stringify(saved));
-    this.textContent = 'Сохранено ✓'; this.classList.add('saved');
-  } else { this.textContent = 'Уже в дневнике'; }
+  try {
+    const saved = getLS('portal_diary', []);
+    if (!saved.find(item => item.date === now.toDateString())) {
+      saved.push({ date: now.toDateString(), hexNum: h[0], name: h[1], text: h[2] });
+      setLS('portal_diary', saved);
+      this.textContent = 'Сохранено ✓';
+      this.classList.add('saved');
+    } else {
+      this.textContent = 'Уже в дневнике';
+    }
+  } catch (err) { showToast("Ошибка: " + err.message); }
 });
+
 document.getElementById('share-btn').addEventListener('click', async () => {
-  const text = h[1] + " \u2014 \u00ab" + h[2] + "\u00bb";
-  if (navigator.share) { try { await navigator.share({ title: "Портал дня", text: text }); } catch (e) {} }
-  else { await navigator.clipboard.writeText(text); document.getElementById('share-btn').textContent = "Скопировано"; }
+  const text = h[1] + " — «" + h[2] + "»";
+  try {
+    if (navigator.share) { await navigator.share({ title: "Портал дня", text: text }); }
+    else { await navigator.clipboard.writeText(text); document.getElementById('share-btn').textContent = "Скопировано"; }
+  } catch (e) {
+    // Пользователь отменил «Поделиться» — это не ошибка
+  }
 });
 
 const exportModal = document.getElementById('export-modal');
@@ -299,11 +377,11 @@ const qrCanvas = document.getElementById('qr-canvas');
 let html5QrCode, scanning = false;
 
 document.getElementById('export-btn').addEventListener('click', () => {
-  const seen = JSON.parse(localStorage.getItem("portal_seen") || "[]");
-  const st = JSON.parse(localStorage.getItem("portal_streak") || '{"count":0}').count;
+  const seen = getLS("portal_seen", []);
+  const st = getLS("portal_streak", { count: 0 }).count;
   const dataStr = "P1|" + seen.join(",") + "|" + st;
   QRCode.toCanvas(qrCanvas, dataStr, { width: 250, margin: 1, color: { dark: '#2b2b28', light: '#ffffff' } }, function (error) {
-    if (error) console.error(error);
+    if (error) { showToast("Не удалось создать QR"); return; }
     exportModal.classList.add('open');
   });
 });
@@ -317,23 +395,31 @@ document.getElementById('import-btn').addEventListener('click', () => {
         const parts = decodedText.split("|");
         const importedSeen = parts[1] ? parts[1].split(",").filter(Boolean).map(Number) : [];
         const importedStreak = parseInt(parts[2]) || 0;
-        let currentSeen = JSON.parse(localStorage.getItem("portal_seen") || "[]");
+        let currentSeen = getLS("portal_seen", []);
         let newSeen = [...new Set([...currentSeen, ...importedSeen])];
-        let currentSt = JSON.parse(localStorage.getItem("portal_streak") || '{"count":0}');
+        let currentSt = getLS("portal_streak", { count: 0, last: "" });
         let newSt = Math.max(currentSt.count, importedStreak);
-        localStorage.setItem("portal_seen", JSON.stringify(newSeen));
-        localStorage.setItem("portal_streak", JSON.stringify({ count: newSt, last: currentSt.last }));
+        setLS("portal_seen", newSeen);
+        setLS("portal_streak", { count: newSt, last: currentSt.last });
         scanning = false;
-        html5QrCode.stop().then(() => { importModal.classList.remove('open'); showToast("Прогресс перенесен!"); setTimeout(() => location.reload(), 1500); });
+        html5QrCode.stop().then(() => {
+          importModal.classList.remove('open');
+          showToast("Прогресс перенесён!");
+          setTimeout(() => location.reload(), 1500);
+        });
       } else { showToast("Это не код Портала"); }
-    }, (errorMessage) => { }
-  ).catch((err) => { console.error(err); scanning = false; showToast("Нет доступа к камере."); });
+    }, () => { /* кадры без кода — молча */ }
+  ).catch(() => { scanning = false; showToast("Нет доступа к камере."); });
 });
 
 document.querySelectorAll('.close-modal').forEach(btn => {
   btn.addEventListener('click', () => {
-    exportModal.classList.remove('open'); importModal.classList.remove('open');
-    if (html5QrCode && scanning) { scanning = false; html5QrCode.stop().then(() => { document.getElementById('reader').innerHTML = ''; }).catch(() => {}); }
+    exportModal.classList.remove('open');
+    importModal.classList.remove('open');
+    if (html5QrCode && scanning) {
+      scanning = false;
+      html5QrCode.stop().then(() => { document.getElementById('reader').innerHTML = ''; }).catch(() => {});
+    }
   });
 });
 </script>
