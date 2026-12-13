@@ -185,7 +185,6 @@
 <script>
 // ==========================================
 // ЗАЩИЩЁННОЕ ХРАНИЛИЩЕ
-// Если localStorage недоступен (приватный режим, старый WebView) — работаем в памяти
 // ==========================================
 const memStore = {};
 function getLS(key, fallback) {
@@ -315,14 +314,14 @@ function openPortal() {
   }
 }
 
-// Клик + тач-страховка. Флаг не даёт порталу открыться дважды
+// Исправленный обработчик для надежной работы на телефонах
 const portalBtn = document.getElementById('portal-btn');
 let opened = false;
-function tryOpen() { if (opened) return; opened = true; openPortal(); }
-portalBtn.addEventListener('click', tryOpen);
-portalBtn.addEventListener('touchend', function(e) {
-  e.preventDefault();
-  tryOpen();
+portalBtn.addEventListener('pointerdown', function(e) {
+  e.preventDefault(); // Отменяет стандартную задержку и двойные события
+  if (opened) return; 
+  opened = true; 
+  openPortal(); 
 }, { passive: false });
 
 // ==========================================
