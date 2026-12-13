@@ -241,8 +241,6 @@ const HEX = [
 
 const MONTHS = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
 const now = new Date();
-const seed = now.getFullYear() * 372 + (now.getMonth() + 1) * 31 + now.getDate();
-const h = HEX[seed % HEX.length];
 const dateKey = dt => dt.getFullYear() + "-" + dt.getMonth() + "-" + dt.getDate();
 
 function showToast(text, ms) {
@@ -252,7 +250,8 @@ function showToast(text, ms) {
   setTimeout(() => toast.classList.remove("show"), ms || 2600);
 }
 
-function updateProgress() {
+// Передаем гексаграмму как аргумент, так как она теперь выбирается динамически
+function updateProgress(currentHex) {
   const t = new Date(); const y = new Date(); y.setDate(y.getDate() - 1);
   let st = getLS("portal_streak", { last: "", count: 0 });
   if (st.last === dateKey(t)) { /* сегодня уже открывали — серия не меняется */ }
@@ -262,8 +261,8 @@ function updateProgress() {
   setLS("portal_streak", st);
 
   let seen = getLS("portal_seen", []);
-  const isNew = !seen.includes(h[0]);
-  if (isNew) seen.push(h[0]);
+  const isNew = !seen.includes(currentHex[0]);
+  if (isNew) seen.push(currentHex[0]);
   setLS("portal_seen", seen);
 
   return { streak: st.count, seen: seen, isNew: isNew };
@@ -290,7 +289,10 @@ const contentScreen = document.getElementById('content-screen');
 // ГЛАВНАЯ ФУНКЦИЯ (вызывается напрямую из HTML через onclick)
 function openPortal() {
   try {
-    const prog = updateProgress();
+    // ВЫБИРАЕМ СЛУЧАЙНУЮ ГЕКСАГРАММУ КАЖДЫЙ РАЗ
+    const h = HEX[Math.floor(Math.random() * HEX.length)];
+    
+    const prog = updateProgress(h);
     drawHexFigure(h[0]);
     entryScreen.classList.add('hidden');
     document.getElementById("glyph").textContent = "Гексаграмма " + h[0];
@@ -326,7 +328,7 @@ document.getElementById('diary-btn').addEventListener('click', () => {
     document.getElementById("diary-sub").textContent = "Собрано " + seen.length + " из 64" + (st > 1 ? " · Серия: " + st + " дней" : "");
     let html = "";
     for (let i = 1; i <= 64; i++) {
-      html += '<div class="dot' + (seen.includes(i) ? " on" : (i === h[0] ? " today" : "")) + '">' + (seen.includes(i) ? i : "·") + '</div>';
+      html += '<div class="dot' + (seen.includes(i) ? " on" : "") + '">' + (seen.includes(i) ? i : "·") + '</div>';
     }
     document.getElementById("diary-grid").innerHTML = html;
     diaryScreen.classList.add('open');
@@ -338,8 +340,13 @@ document.getElementById('close-diary').addEventListener('click', () => diaryScre
 document.getElementById('save-btn').addEventListener('click', function() {
   try {
     const saved = getLS('portal_diary', []);
-    if (!saved.find(item => item.date === now.toDateString())) {
-      saved.push({ date: now.toDateString(), hexNum: h[0], name: h[1], text: h[2] });
+    // Нам нужно взять текущую гексаграмму из DOM, так как она не хранится глобально
+    const currentName = document.getElementById("name").textContent;
+    const currentLine = document.getElementById("line").textContent.replace(/[«»]/g, '');
+    const currentGlyph = document.getElementById("glyph").textContent.replace("Гексаграмма ", "");
+    
+    if (!saved.find(item => item.date === now.toDateString() && item.name === currentName)) {
+      saved.push({ date: now.toDateString(), hexNum: parseInt(currentGlyph), name: currentName, text: currentLine });
       setLS('portal_diary', saved);
       this.textContent = 'Сохранено ✓';
       this.classList.add('saved');
@@ -350,7 +357,7 @@ document.getElementById('save-btn').addEventListener('click', function() {
 });
 
 document.getElementById('share-btn').addEventListener('click', async () => {
-  const text = h[1] + " — «" + h[2] + "»";
+  const text = document.getElementById("name").textContent + " — " + document.getElementById("line").textContent;
   try {
     if (navigator.share) { await navigator.share({ title: "Портал дня", text: text }); }
     else { await navigator.clipboard.writeText(text); document.getElementById('share-btn').textContent = "Скопировано"; }
