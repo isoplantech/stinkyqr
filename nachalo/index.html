@@ -367,12 +367,12 @@ document.getElementById('export-btn').addEventListener('click', () => {
   const seen = getLS("portal_seen", []);
   const st = getLS("portal_streak", { count: 0 }).count;
   const dataStr = "P1|" + seen.join(",") + "|" + st;
-  
+
   if (typeof QRCode === 'undefined') {
     showToast("Библиотека QR не загрузилась");
     return;
   }
-  
+
   QRCode.toCanvas(qrCanvas, dataStr, { width: 250, margin: 1, color: { dark: '#2b2b28', light: '#ffffff' } }, function (error) {
     if (error) { showToast("Не удалось создать QR"); return; }
     exportModal.classList.add('open');
