@@ -6,8 +6,6 @@
 <meta name="theme-color" content="#fdfdfb">
 <title>Портал дня</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
-<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
 
 <style>
   :root {
@@ -314,15 +312,18 @@ function openPortal() {
   }
 }
 
-// Исправленный обработчик для надежной работы на телефонах
+// Самый надежный обработчик для телефонов и ПК
 const portalBtn = document.getElementById('portal-btn');
 let opened = false;
-portalBtn.addEventListener('pointerdown', function(e) {
-  e.preventDefault(); // Отменяет стандартную задержку и двойные события
-  if (opened) return; 
-  opened = true; 
-  openPortal(); 
-}, { passive: false });
+
+function triggerPortal(e) {
+  if (e) e.preventDefault();
+  if (opened) return;
+  opened = true;
+  openPortal();
+}
+
+portalBtn.addEventListener('pointerdown', triggerPortal, { passive: false });
 
 // ==========================================
 // ДНЕВНИК, ЭКСПОРТ, ИМПОРТ
@@ -365,9 +366,7 @@ document.getElementById('share-btn').addEventListener('click', async () => {
   try {
     if (navigator.share) { await navigator.share({ title: "Портал дня", text: text }); }
     else { await navigator.clipboard.writeText(text); document.getElementById('share-btn').textContent = "Скопировано"; }
-  } catch (e) {
-    // Пользователь отменил «Поделиться» — это не ошибка
-  }
+  } catch (e) { }
 });
 
 const exportModal = document.getElementById('export-modal');
@@ -379,6 +378,12 @@ document.getElementById('export-btn').addEventListener('click', () => {
   const seen = getLS("portal_seen", []);
   const st = getLS("portal_streak", { count: 0 }).count;
   const dataStr = "P1|" + seen.join(",") + "|" + st;
+  
+  if (typeof QRCode === 'undefined') {
+    showToast("Библиотека QR не загрузилась");
+    return;
+  }
+  
   QRCode.toCanvas(qrCanvas, dataStr, { width: 250, margin: 1, color: { dark: '#2b2b28', light: '#ffffff' } }, function (error) {
     if (error) { showToast("Не удалось создать QR"); return; }
     exportModal.classList.add('open');
@@ -386,6 +391,10 @@ document.getElementById('export-btn').addEventListener('click', () => {
 });
 
 document.getElementById('import-btn').addEventListener('click', () => {
+  if (typeof Html5Qrcode === 'undefined') {
+    showToast("Библиотека сканера не загрузилась");
+    return;
+  }
   importModal.classList.add('open'); scanning = true;
   html5QrCode = new Html5Qrcode("reader");
   html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 250 } },
@@ -407,7 +416,7 @@ document.getElementById('import-btn').addEventListener('click', () => {
           setTimeout(() => location.reload(), 1500);
         });
       } else { showToast("Это не код Портала"); }
-    }, () => { /* кадры без кода — молча */ }
+    }, () => { }
   ).catch(() => { scanning = false; showToast("Нет доступа к камере."); });
 });
 
@@ -422,5 +431,9 @@ document.querySelectorAll('.close-modal').forEach(btn => {
   });
 });
 </script>
+
+<!-- Библиотеки перенесены в самый низ, чтобы не блокировать работу кнопки -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
 </body>
 </html>
