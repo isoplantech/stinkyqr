@@ -25,7 +25,6 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
     box-sizing: border-box;
     overflow-x: hidden;
   }
@@ -95,12 +94,49 @@
   img.qr { margin: 15px auto 0; image-rendering: pixelated; display: none; }
   .hint { color: #444; font-size: 11px; margin-top: 20px; }
   .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
+  .divider { border: none; border-top: 2px dashed #444; margin: 35px 0 25px; }
+  .daily-label { color: #00E5FF; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 5px; }
+  .daily-note { color: #555; font-size: 11px; margin-top: 12px; font-style: italic; }
+  .chron { margin-top: 5px; text-align: left; }
+  .chron-item {
+    border: 1px solid #2a2a2a;
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin: 8px 0;
+    background: rgba(20,20,20,0.6);
+    font-size: 12px;
+  }
+  .chron-item .c-date { color: #666; font-size: 10px; }
+  .chron-item .c-name { color: #eee; font-weight: bold; margin: 3px 0; }
+  .chron-item .c-note { color: #999; font-style: italic; margin-top: 3px; white-space: pre-line; }
+  .chron-item button {
+    padding: 4px 10px; font-size: 10px; margin: 6px 4px 0 0; border-width: 1px;
+  }
+  .chron-empty { color: #444; font-size: 12px; font-style: italic; padding: 8px 0; }
+  .section-title { font-size: 16px; letter-spacing: 2px; margin: 0 0 12px; color: #ccc; }
 </style>
 </head>
 <body>
   <div class="container">
     <h1>СТУЛ СУДЬБЫ</h1>
     <div class="sub">оракул по утренней форме · ицзин для санузла</div>
+
+    <!-- ГЕКСАГРАММА ДНЯ: случайная при каждом открытии -->
+    <div class="daily-label">☀ Гексаграмма дня</div>
+    <button onclick="openDaily()" id="btn-daily">Открыть</button>
+    <div class="daily-note" id="daily-note">Каждый сеанс — новая гексаграмма. Стул ведь бывает не один раз на дню.</div>
+    <div class="card" id="daily-card">
+      <div class="sym" id="d-sym"></div>
+      <div class="name" id="d-name"></div>
+      <div class="text" id="d-text"></div>
+      <div class="actions">
+        <button class="share-btn" onclick="shareDaily()">📤 Поделиться</button>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <!-- ОСНОВНОЙ ОРАКУЛ: по фото -->
     <button onclick="document.getElementById('file').click()" id="btn-start">Сделать фото / загрузить</button>
     <input type="file" id="file" accept="image/*" capture="environment" hidden>
     <div class="status" id="status"></div>
@@ -115,9 +151,22 @@
       <a class="share" id="share" href="#">Ссылка на это предсказание</a>
       <img class="qr" id="qr" alt="QR">
     </div>
+
+    <hr class="divider">
+
+    <!-- ХРОНИКА -->
+    <div class="section-title">📜 Хроника</div>
+    <div class="chron" id="chron"></div>
+    <div id="chron-actions" style="display:none;">
+      <button onclick="clearChron()" style="font-size:10px; padding:6px 12px; border-color:#555; color:#777;">Очистить хронику</button>
+    </div>
+
     <div class="hint">Фото никуда не отправляется — это между тобой, фарфором и судьбой.</div>
   </div>
+
 <script>
+const WEB_URL = 'https://isoplantech.github.io/stinkyqr/Kucha/';
+
 const HEXAGRAMS = [
  {sym:"✈️", name:"ГЕКСАГРАММА САМОЛЁТА", text:"Небесная летунья.\nДень взлетит, но не забирайся выше третьего этажа планов: багаж перегружен. Отпусти лишнее — приземлишься мягко."},
  {sym:"⛰️", name:"ГЕКСАГРАММА ГОРЫ", text:"Неподвижная гора.\nСегодня главное — устоять. Кто не суетится, тот и не скатывается. Слева уступ, справа знак «не курить» на камне."},
@@ -140,7 +189,9 @@ const HEXAGRAMS = [
  {sym:"🕯️", name:"ГЕКСАГРАММА СВЕЧИ", text:"Свеча на ветру.\nОгонь дрожит, но не гаснет. Вечером выяснится: ветер был не против тебя, а за."},
  {sym:"🍄", name:"ГЕКСАГРАММА ГРИБА", text:"Гриб под дождём.\nВырос за ночь без усилий — вот и тебе кое-что вырастет. Главное — не срезать раньше времени."}
 ];
+
 let currentHexIndex = -1;
+
 function playMysticSound() {
   try {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -162,6 +213,7 @@ function playMysticSound() {
     osc2.start(); osc2.stop(ctx.currentTime + 2);
   } catch(e) {}
 }
+
 function playSuccessSound() {
   try {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -179,21 +231,31 @@ function playSuccessSound() {
     });
   } catch(e) {}
 }
+
+/* ---------- ОСНОВНОЙ ОРАКУЛ ---------- */
+
 function show(i) {
   currentHexIndex = i; const h = HEXAGRAMS[i];
   document.getElementById('sym').textContent = h.sym;
   document.getElementById('name').textContent = h.name;
   document.getElementById('text').textContent = h.text;
-  const link = location.origin + location.pathname + '#p' + i;
+  const link = WEB_URL + '#p' + i;
   document.getElementById('share').href = link;
   document.getElementById('share').textContent = link;
   const qr = document.getElementById('qr');
-  qr.onload = () => { qr.style.display = 'block'; };
-  qr.src = 'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent(link) + '&color=ffffff&bgcolor=0a0a0a';
+  const isLocal = location.protocol === 'file:';
+  if (isLocal) {
+    qr.style.display = 'none';
+  } else {
+    qr.onload = () => { qr.style.display = 'block'; };
+    qr.src = 'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent(link) + '&color=ffffff&bgcolor=0a0a0a';
+  }
   document.getElementById('card').style.display = 'block';
   document.getElementById('btn-start').style.display = 'none';
+  addChron('🚽', h, '');
   playSuccessSound();
 }
+
 function reset() {
   currentHexIndex = -1;
   document.getElementById('card').style.display = 'none';
@@ -201,19 +263,13 @@ function reset() {
   history.replaceState(null, '', location.pathname);
   document.getElementById('file').value = '';
 }
+
 function shareUniversal() {
   if(currentHexIndex === -1) return;
   const h = HEXAGRAMS[currentHexIndex];
   const text = `Мой Стул Судьбы предсказал:\n\n${h.sym} ${h.name}\n\n${h.text}`;
-  const url = location.origin + location.pathname + '#p' + currentHexIndex;
+  const url = WEB_URL + '#p' + currentHexIndex;
   const fullText = `${text}\n\nСсылка: ${url}`;
-  const isLocal = location.protocol === 'file:';
-  if (isLocal) {
-    navigator.clipboard.writeText(text).then(() => {
-      alert('Текст скопирован! 🎉\n\n(Ссылка не скопирована, так как проект открыт локально. Загрузите файл на хостинг, чтобы делиться ссылками).');
-    }).catch(() => prompt('Скопируй текст:', text));
-    return;
-  }
   if (navigator.share) {
     navigator.share({ title: 'Стул Судьбы', text: text, url: url })
     .then(() => console.log('Успешно поделились'))
@@ -226,6 +282,123 @@ function shareUniversal() {
     });
   }
 }
+
+/* ---------- ГЕКСАГРАММА ДНЯ ---------- */
+
+function openDaily() {
+  const h = HEXAGRAMS[Math.floor(Math.random() * HEXAGRAMS.length)];
+  document.getElementById('d-sym').textContent = h.sym;
+  document.getElementById('d-name').textContent = h.name;
+  document.getElementById('d-text').textContent = h.text;
+  document.getElementById('daily-card').style.display = 'block';
+  document.getElementById('btn-daily').textContent = 'Новая гексаграмма';
+  addChron('☀', h, '');
+  playSuccessSound();
+}
+
+function shareDaily() {
+  const h = {
+    sym: document.getElementById('d-sym').textContent,
+    name: document.getElementById('d-name').textContent,
+    text: document.getElementById('d-text').textContent
+  };
+  const text = `Гексаграмма дня от Стула Судьбы:\n\n${h.sym} ${h.name}\n\n${h.text}\n\nПопробовать самому: ${WEB_URL}`;
+  if (navigator.share) {
+    navigator.share({ title: 'Стул Судьбы', text: text })
+    .then(() => console.log('Успешно поделились'))
+    .catch((error) => console.log('Ошибка шаринга', error));
+  } else {
+    navigator.clipboard.writeText(text).then(() => {
+      alert('Предсказание скопировано в буфер обмена!');
+    }).catch(err => {
+      prompt('Скопируй текст ниже:', text);
+    });
+  }
+}
+
+/* ---------- ХРОНИКА ---------- */
+
+function loadChron() {
+  try { return JSON.parse(localStorage.getItem('ss_chronicle') || '[]'); }
+  catch(e) { return []; }
+}
+
+function saveChron(list) {
+  try {
+    if (list.length > 100) list = list.slice(list.length - 100);
+    localStorage.setItem('ss_chronicle', JSON.stringify(list));
+  } catch(e) {}
+}
+
+function addChron(tag, h, note) {
+  const list = loadChron();
+  list.push({ t: Date.now(), tag: tag, s: h.sym, n: h.name, note: note || '' });
+  saveChron(list);
+  renderChron();
+}
+
+function renderChron() {
+  const box = document.getElementById('chron');
+  const list = loadChron();
+  box.innerHTML = '';
+  document.getElementById('chron-actions').style.display = list.length ? 'block' : 'none';
+  if (!list.length) {
+    const empty = document.createElement('div');
+    empty.className = 'chron-empty';
+    empty.textContent = 'Пока пусто. Судьба ещё не начинала разговор.';
+    box.appendChild(empty);
+    return;
+  }
+  list.slice().reverse().forEach((item, idxRev) => {
+    const idx = list.length - 1 - idxRev;
+    const d = new Date(item.t);
+    const ds = d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const div = document.createElement('div');
+    div.className = 'chron-item';
+    const meta = document.createElement('div');
+    meta.className = 'c-date';
+    meta.textContent = item.tag + ' ' + ds;
+    div.appendChild(meta);
+    const nm = document.createElement('div');
+    nm.className = 'c-name';
+    nm.textContent = item.s + ' ' + item.n;
+    div.appendChild(nm);
+    if (item.note) {
+      const nt = document.createElement('div');
+      nt.className = 'c-note';
+      nt.textContent = item.note;
+      div.appendChild(nt);
+    }
+    const btnNote = document.createElement('button');
+    btnNote.textContent = item.note ? 'Изменить заметку' : 'Заметка';
+    btnNote.onclick = () => {
+      const val = prompt('Что судьба имела в виду?', item.note || '');
+      if (val === null) return;
+      list[idx].note = val.trim();
+      saveChron(list);
+      renderChron();
+    };
+    div.appendChild(btnNote);
+    const btnDel = document.createElement('button');
+    btnDel.textContent = '✕';
+    btnDel.onclick = () => {
+      list.splice(idx, 1);
+      saveChron(list);
+      renderChron();
+    };
+    div.appendChild(btnDel);
+    box.appendChild(div);
+  });
+}
+
+function clearChron() {
+  if (!confirm('Стереть всю хронику предсказаний?')) return;
+  saveChron([]);
+  renderChron();
+}
+
+/* ---------- ИНИЦИАЛИЗАЦИЯ ---------- */
+
 const hash = location.hash;
 if (hash.startsWith('#p')) {
   const i = parseInt(hash.slice(2), 10);
@@ -239,6 +412,7 @@ if (hash.startsWith('#p')) {
     }, 1000);
   }
 }
+
 document.getElementById('file').addEventListener('change', function () {
   if (!this.files.length) return;
   const st = document.getElementById('status');
@@ -250,6 +424,8 @@ document.getElementById('file').addEventListener('change', function () {
     show(Math.floor(Math.random() * HEXAGRAMS.length));
   }, 2500);
 });
+
+renderChron();
 </script>
 </body>
 <!-- Блок "Живого артефакта" -->
