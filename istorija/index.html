@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Найди свой Stinky QR — мультфильм</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0b14; overflow: hidden; font-family: Georgia, serif; }
+  canvas { display: block; }
+  #ui {
+    position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+    display: flex; gap: 10px; align-items: center;
+    background: #00000088; padding: 8px 14px; border-radius: 999px;
+    z-index: 3; backdrop-filter: blur(6px);
+  }
+  #ui button {
+    background: none; border: 1px solid #ffffff55; color: #fff;
+    font-size: 16px; border-radius: 50%; width: 40px; height: 40px; cursor: pointer;
+  }
+  #seek { width: min(46vw, 280px); accent-color: #7fd4ff; }
+</style>
+</head>
+<body>
+<div id="ui">
+  <button id="bPlay">▶</button>
+  <button id="bSound">🔊</button>
+  <input id="seek" type="range" min="0" max="1000" value="0">
+  <button id="bRe">↺</button>
+</div>
+<script>
+'use strict';
+// ================= «НАЙДИ СВОЙ STINKY QR» — полнометражный (2,5 мин) =================
+const W = 1280, H = 720;
+const cv = document.createElement('canvas');
+document.body.appendChild(cv);
+const g = cv.getContext('2d');
+
+function fit() {
+  const d = devicePixelRatio || 1;
+  cv.width = innerWidth * d; cv.height = innerHeight * d;
+  cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
+}
+fit(); addEventListener('resize', fit);
+
+// ---------- помощники ----------
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t < .5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const pulse = (t, s) => Math.sin(t * s) * .5 + .5;
+function rr(x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+function camera(t, dur) {
+  const z = 1 + 0.035 * ease(t / dur);
+  g.save();
+  g.translate(W/2 + Math.sin(t*.4)*4, H/2 + Math.cos(t*.3)*3);
+  g.scale(z, z);
+  g.translate(-W/2, -H/2);
+}
+function endCamera() { g.restore(); }
+function heart(x, y, s) {
+  g.beginPath();
+  g.moveTo(0, s*.4);
+  g.bezierCurveTo(-s, -s*.2, -s*.5, -s, 0, -s*.4);
+  g.bezierCurveTo(s*.5, -s, s, -s*.2, 0, s*.4);
+  g.fill();
+}
+
+// ---------- фон-бумага ----------
+function paper(tint, t = 0) {
+  g.fillStyle = tint || '#e8dcc4';
+  g.fillRect(0, 0, W, H);
+  g.save(); g.globalAlpha = 0.045;
+  for (let i = 0; i < 220; i++) {
+    const x = (i*137.5 + Math.sin(t*.3+i)*2) % W, y = (i*71.3 + Math.cos(t*.25+i)*2) % H;
+    g.fillStyle = '#000'; g.fillRect(x, y, 1.2, 1.2);
+  }
+  g.restore();
+  const v = g.createRadialGradient(W/2, H/2, H*.35, W/2, H/2, H*.95);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(40,25,10,0.30)');
+  g.fillStyle = v; g.fillRect(0, 0, W, H);
+}
+
+// ---------- герой ----------
+function drawMan(x, y, s, t, o = {}) {
+  g.save();
+  g.translate(x, y + Math.sin(t*1.6)*2);
+  g.scale(s, s);
+  g.rotate(Math.sin(t*1.1)*0.012);
+  const sh = o.shadow;
+  const skin = sh ? '#0a0a12' : '#e6b98f';
+  const cloth = sh ? '#0a0a12' : '#f2ede2';
+  const hairC = sh ? '#0a0a12' : '#4a382a';
+  const legC  = sh ? '#0a0a12' : '#9a9a9a';
+  const wk = o.walk || 0, st = Math.sin(t*7)*wk;
+
+  g.fillStyle = 'rgba(0,0,0,0.15)';
+  g.beginPath(); g.ellipse(0, 160, 90, 18, 0, 0, 7); g.fill();
+
+  g.strokeStyle = legC; g.lineWidth = 22; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-16, 40); g.lineTo(-30+st, 108); g.lineTo(-34+st, 150); g.stroke();
+  g.beginPath(); g.moveTo(16, 40); g.lineTo(34-st, 108); g.lineTo(40-st, 150); g.stroke();
+
+  g.fillStyle = sh ? skin : '#6a5a4a';
+  g.beginPath(); g.ellipse(-34+st, 156, 22, 9, 0, 0, 7); g.fill();
+  g.beginPath(); g.ellipse(44-st, 156, 22, 9, 0, 0, 7); g.fill();
+
+  if (o.bag) {
+    g.fillStyle = sh ? '#0a0a12' : '#5a4632';
+    rr(52, 40, 40, 52, 8); g.fill();
+    g.strokeStyle = sh ? skin : '#8a6a48'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(56, 42); g.quadraticCurveTo(46, 8, 30, -18); g.stroke();
+  }
+
+  g.fillStyle = cloth; rr(-34, -38, 68, 84, 18); g.fill();
+  if (!sh) { g.strokeStyle = 'rgba(0,0,0,0.08)'; g.lineWidth = 2; rr(-34, -38, 68, 84, 18); g.stroke(); }
+
+  const arm = Math.sin(t*1.4)*2;
+  g.strokeStyle = skin; g.lineWidth = 14; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-30, -22+arm); g.lineTo(-52, 26); g.lineTo(-30, 44); g.stroke();
+  g.beginPath(); g.moveTo(30, -22-arm); g.lineTo(56, 20); g.lineTo(30, 44); g.stroke();
+
+  g.fillStyle = skin; g.beginPath(); g.arc(0, -62, 26, 0, 7); g.fill();
+  g.fillStyle = hairC; g.beginPath(); g.arc(0, -70, 26, Math.PI, Math.PI*2); g.fill();
+
+  if (!sh) {
+    const isB = (t % 4.2) < 0.12;
+    g.fillStyle = '#2a2018';
+    if (!isB) {
+      g.beginPath(); g.arc(-9, -64, 3, 0, 7); g.fill();
+      g.beginPath(); g.arc(9, -64, 3, 0, 7); g.fill();
+    } else {
+      g.strokeStyle = '#2a2018'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(-12, -64); g.lineTo(-6, -64); g.stroke();
+      g.beginPath(); g.moveTo(6, -64); g.lineTo(12, -64); g.stroke();
+    }
+    g.strokeStyle = '#2a2018'; g.lineWidth = 3; g.beginPath();
+    if (o.mood) g.arc(0, -52, 8, Math.PI*1.15, Math.PI*1.85);
+    else g.arc(0, -56, 8 + Math.sin(t*2)*.6, Math.PI*.15, Math.PI*.85);
+    g.stroke();
+  }
+  g.restore();
+}
+
+// ---------- предметы и декорации ----------
+function drawCouch(x, y, s) {
+  g.save(); g.translate(x, y); g.scale(s, s);
+  g.fillStyle = 'rgba(0,0,0,0.15)';
+  g.beginPath(); g.ellipse(0, 90, 280, 26, 0, 0, 7); g.fill();
+  g.fillStyle = '#7a5a3a';
+  rr(-260, -40, 520, 120, 30); g.fill();
+  rr(-280, -150, 60, 220, 24); g.fill();
+  rr(220, -150, 60, 220, 24); g.fill();
+  rr(-240, -170, 480, 90, 24); g.fill();
+  g.fillStyle = '#8a6a48';
+  rr(-240, -30, 130, 80, 16); g.fill();
+  rr(110, -30, 130, 80, 16); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.06)';
+  rr(-240, -170, 480, 30, 14); g.fill();
+  g.restore();
+}
+function drawNotebook(x, y, s, flip) {
+  g.save(); g.translate(x, y); g.scale(s, s); g.rotate(-0.15);
+  g.fillStyle = '#f5f0e0'; rr(-90, -60, 180, 120, 6); g.fill();
+  g.strokeStyle = '#c8b890'; g.lineWidth = 2;
+  for (let i = 0; i < 5; i++) {
+    g.beginPath(); g.moveTo(-76, -38 + i*20); g.lineTo(76, -38 + i*20); g.stroke();
+  }
+  g.strokeStyle = '#8a6a48'; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(0, -60); g.lineTo(0, 60); g.stroke();
+  if (flip > 0) {
+    g.save(); g.scale(1 - flip, 1);
+    g.fillStyle = '#faf5e8'; rr(0, -60, 90, 120, 6); g.fill();
+    g.restore();
+  }
+  g.restore();
+}
+function drawRoom(t) {
+  paper('#d9cdb4', t);
+  // окно с луной
+  g.fillStyle = '#2b3a55'; rr(120, 90, 300, 240, 12); g.fill();
+  g.strokeStyle = '#8a6a48'; g.lineWidth = 10; rr(120, 90, 300, 240, 12); g.stroke();
+  g.beginPath(); g.moveTo(270, 90); g.lineTo(270, 330); g.moveTo(120, 210); g.lineTo(420, 210); g.stroke();
+  g.fillStyle = '#e8e4d0'; g.beginPath(); g.arc(340, 160, 34, 0, 7); g.fill();
+  g.fillStyle = '#2b3a55'; g.beginPath(); g.arc(326, 150, 30, 0, 7); g.fill();
+  for (let i = 0; i < 12; i++) {
+    const sx = 140 + (i*53)%270, sy = 110 + (i*37)%180;
+    g.fillStyle = `rgba(255,255,255,${0.4 + 0.4*Math.sin(t*2+i)})`;
+    g.fillRect(sx, sy, 3, 3);
+  }
+  // торшер с тёплым светом
+  const lx = 990;
+  g.fillStyle = '#4a382a'; g.fillRect(lx-4, 300, 8, 270);
+  g.fillStyle = '#6a5a3a';
+  g.beginPath(); g.moveTo(lx-70, 300); g.lineTo(lx+70, 300); g.lineTo(lx+40, 240); g.lineTo(lx-40, 240); g.closePath(); g.fill();
+  const lg = g.createRadialGradient(lx, 275, 10, lx, 275, 270);
+  lg.addColorStop(0, `rgba(255,200,110,${0.35 + 0.05*Math.sin(t*2)})`);
+  lg.addColorStop(1, 'rgba(255,200,110,0)');
+  g.fillStyle = lg; g.beginPath(); g.arc(lx, 275, 270, 0, 7); g.fill();
+}
+
+// ---------- QR-код ----------
+const QR = (() => {
+  const N = 21, m = [];
+  for (let y = 0; y < N; y++) {
+    m[y] = [];
+    for (let x = 0; x < N; x++) {
+      const fin = (x < 7 && y < 7) || (x > 13 && y < 7) || (x < 7 && y > 13);
+      if (fin) {
+        const fx = x % 14, fy = y % 14;
+        const ring = fx === 0 || fx === 6 || fy === 0 || fy === 6;
+        const core = fx >= 2 && fx <= 4 && fy >= 2 && fy <= 4;
+        m[y][x] = ring || core;
+      } else {
+        const n = Math.sin(x*12.9898 + y*78.233)*43758.5453;
+        m[y][x] = (n - Math.floor(n)) > 0.5;
+      }
+    }
+  }
+  return m;
+})();
+function drawQR(x, y, size, glow) {
+  const N = QR.length, cell = size / N;
+  if (glow) {
+    g.save();
+    g.shadowColor = '#7fd4ff'; g.shadowBlur = 30*glow;
+    g.fillStyle = '#bfe8ff';
+    g.fillRect(x - cell, y - cell, size + cell*2, size + cell*2);
+    g.restore();
+  }
+  g.fillStyle = '#1a1a1a';
+  for (let yy = 0; yy < N; yy++)
+    for (let xx = 0; xx < N; xx++)
+      if (QR[yy][xx]) g.fillRect(x + xx*cell, y + yy*cell, cell + .5, cell + .5);
+}
+
+// ---------- субтитры (печатная машинка) ----------
+function subtitle(text, reveal, alpha) {
+  if (alpha <= 0.01) return;
+  g.save();
+  g.globalAlpha = clamp(alpha, 0, 1);
+  g.font = '26px Georgia, serif';
+  g.textAlign = 'center';
+  g.lineWidth = 5;
+  g.strokeStyle = 'rgba(0,0,0,0.65)';
+  g.fillStyle = '#ffffff';
+  const shown = text.slice(0, Math.floor(text.length * reveal));
+  const words = shown.split(' ');
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    if (g.measureText(cur + ' ' + w).width > W - 260 && cur) { lines.push(cur); cur = w; }
+    else cur = cur ? cur + ' ' + w : w;
+  }
+  if (cur) lines.push(cur);
+  lines.forEach((ln, i) => {
+    const y = H - 78 - (lines.length - 1 - i) * 34;
+    g.strokeText(ln, W/2, y);
+    g.fillText(ln, W/2, y);
+  });
+  g.restore();
+}
+
+// ---------- погода и эффекты ----------
+function rain(count, t) {
+  g.save(); g.strokeStyle = 'rgba(180,200,230,0.35)'; g.lineWidth = 2;
+  for (let i = 0; i < count; i++) {
+    const seed = i * 137.5;
+    const x = ((seed*7.3) % W + t*120) % W;
+    const y = ((seed*13.1) % H + t*500) % H;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x - 4, y + 16); g.stroke();
+  }
+  g.restore();
+}
+function dust(t, n) {
+  for (let i = 0; i < n; i++) {
+    const x = ((i*197.3 + t*40) % (W + 100)) - 50;
+    const y = ((i*89.7 + Math.sin(t + i)*30) % H + H) % H;
+    g.fillStyle = `rgba(255,255,255,${0.15 + 0.2*Math.abs(Math.sin(t*2 + i))})`;
+    g.fillRect(x, y, 2.5, 2.5);
+  }
+}
+
+// ---------- РАСКАДРОВКА ----------
+const SCENES = [
+  { // 0 Пролог
+    dur: 22,
+    lines: [
+      'Велик и могуч русский язык… — так говорят учителя литературы.',
+      'Одно слово может иметь сотни значений.',
+      'Возьмите, к примеру, слово «вонь».',
+      'Изначально оно означало любой запах — отсюда «благовоние» и «зловоние».',
+      'Со временем слово приобрело устойчиво негативное значение…',
+    ],
+    draw: (t, k, dur) => {
+      camera(t, dur);
+      drawRoom(t);
+      drawCouch(W/2 + 60, H/2 + 150, 1);
+      drawMan(W/2 - 170, H/2 + 55, 1.05, t, {});
+      drawNotebook(W/2 - 170, H/2 + 105, 1, easeOut(clamp((k - .55)*6, 0, 1)));
+      g.fillStyle = '#4a382a'; g.font = '44px Georgia'; g.textAlign = 'center';
+      g.fillText('вонь', W/2 + 330, 150);
+      g.font = '24px Georgia';
+      g.fillText('благовоние', W/2 + 200, 235);
+      g.fillText('зловоние', W/2 + 470, 235);
+      g.strokeStyle = '#8a6a48'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(W/2 + 310, 165); g.lineTo(W/2 + 250, 215); g.stroke();
+      g.beginPath(); g.moveTo(W/2 + 355, 165); g.lineTo(W/2 + 430, 215); g.stroke();
+      endCamera();
+    }
+  },
+  { // 1 Счастье
+    dur: 14,
+    lines: [
+      'Жил я долго и счастливо с одной прекрасной девушкой. Целых 12 лет.',
+      'Огонь, вода и медные трубы. Казалось, ничто не разрушит наше счастье.',
+    ],
+    draw: (t, k, dur) => {
+      camera(t, dur);
+      paper('#e3d7bf', t);
+      g.save();
+      g.translate(W/2, H/2 - 40);
+      g.rotate(-0.04 + Math.sin(t*.8)*0.012);
+      g.fillStyle = '#7a5a3a'; rr(-190, -150, 380, 300, 12); g.fill();
+      g.fillStyle = '#d8c9a8'; rr(-168, -128, 336, 256, 8); g.fill();
+      const sway = Math.sin(t*1.3)*3;
+      g.fillStyle = '#6a5a48';
+      g.beginPath(); g.arc(-70, -10 + sway, 30, 0, 7); g.fill();
+      rr(-100, 22, 60, 96, 20); g.fill();
+      g.beginPath(); g.arc(50 + sway, -22, 28, 0, 7); g.fill();
+      rr(20, 10, 60, 104, 20); g.fill();
+      g.strokeStyle = '#6a5a48'; g.lineWidth = 10; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(-42, 34); g.lineTo(38 + sway, 12); g.stroke();
+      g.restore();
+      for (let i = 0; i < 6; i++) {
+        const cyc = (t*30 + i*95) % 330;
+        g.fillStyle = `rgba(200,80,90,${0.55 - 0.5*cyc/330})`;
+        heart(W/2 - 240 + i*96, H - 60 - cyc, 9);
+      }
+      g.fillStyle = '#3a2c1c';
+      g.beginPath(); g.arc(W/2 - 150, H - 46, 22, 0, 7); g.fill();
+      rr(W/2 - 178, H - 34, 56, 70, 16); g.fill();
+      g.beginPath(); g.arc(W/2 + 150, H - 46, 22, 0, 7); g.fill();
+      rr(W/2 + 122, H - 34, 56, 70, 16); g.fill();
+      endCamera();
+    }
+  },
+  { // 2 Разрыв
+    dur: 20,
+    lines: [
+      'Но однажды вечером случилось непредвиденное…',
+      'После крупной ссоры я покинул дом, оставив всё нажитое.',
+      'Ушёл практически голым, взяв лишь пару старых трусов.',
+    ],
+    draw: (t, k, dur) => {
+      camera(t, dur);
+      g.fillStyle = '#12121e'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#e8e4d0'; g.beginPath(); g.arc(W - 200, 130, 46, 0, 7); g.fill();
+      for (let i = 0; i < 8; i++) {
+        const bw = 120, bx = i*170 - 60, bh = 150 + (i%3)*90;
+        g.fillStyle = '#1c1c2e'; g.fillRect(bx, H - bh, bw, bh);
+        g.fillStyle = '#3a3a58';
+        for (let wy = 0; wy < 3; wy++)
+          for (let wx = 0; wx < 3; wx++)
+            if ((i + wy + wx) % 3 === 0)
+              g.fillRect(bx + 20 + wx*34, H - bh + 24 + wy*44, 16, 22);
+      }
+      for (let i = 0; i < 5; i++) {
+        const lx = 110 + i*265;
+        const fl = Math.sin(t*9 + i*2) > -0.7 ? 1 : 0.25;
+        g.strokeStyle = '#0c0c16'; g.lineWidth = 6;
+        g.beginPath(); g.moveTo(lx, H - 120); g.lineTo(lx, H - 224); g.stroke();
+        const lg = g.createRadialGradient(lx, H - 230, 5, lx, H - 230, 120);
+        lg.addColorStop(0, `rgba(255,210,120,${0.4*fl})`);
+        lg.addColorStop(1, 'rgba(255,210,120,0)');
+        g.fillStyle = lg; g.beginPath(); g.arc(lx, H - 230, 120, 0, 7); g.fill();
+        g.fillStyle = `rgba(255,210,120,${0.9*fl})`;
+        g.beginPath(); g.arc(lx, H - 230, 10, 0, 7); g.fill();
+      }
+      g.fillStyle = '#0c0c16'; g.fillRect(0, H - 120, W, 120);
+      drawMan(lerp(-140, W + 140, k), H - 134, 0.9, t, { shadow: true, walk: 1, bag: true });
+      rain(140, t);
+      endCamera();
+    }
+  },
+  { // 3 Скитания
+    dur: 15,
+    lines: [
+      'Полтора года — скитания по городам и странам.',
+      'И один единственный вопрос: что имелось в виду той ночью?',
+    ],
+    draw: (t, k, dur) => {
+      camera(t, dur);
+      const sky = g.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, '#3a4a75'); sky.addColorStop(.55, '#c98a5a'); sky.addColorStop(1, '#e8c890');
+      g.fillStyle = sky; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#f5e8c8'; g.beginPath(); g.arc(W*0.72, H*0.42, 44, 0, 7); g.fill();
+      for (let i = 0; i < 5; i++) {
+        const cx = ((i*290 + t*26) % (W + 300)) - 150, cy = 90 + i*52;
+        g.fillStyle = 'rgba(255,250,240,0.5)';
+        g.beginPath(); g.ellipse(cx, cy, 90, 22, 0, 0, 7); g.fill();
+      }
+      for (let i = 0; i < 5; i++) {
+        const bx = ((i*330 + t*70) % (W + 200)) - 100, by = 150 + (i%3)*40;
+        const w = Math.sin(t*6 + i)*6;
+        g.strokeStyle = 'rgba(40,30,20,0.6)'; g.lineWidth = 2.5;
+        g.beginPath(); g.moveTo(bx - 10, by); g.quadraticCurveTo(bx, by - 8 + w, bx + 10, by); g.stroke();
+      }
+      g.fillStyle = '#8a6a48';
+      g.beginPath(); g.moveTo(0, H); g.quadraticCurveTo(W*.3, H - 210, W*.65, H - 80); g.lineTo(W*.65, H); g.fill();
+      g.beginPath(); g.moveTo(W*.5, H); g.quadraticCurveTo(W*.85, H - 170, W, H - 90); g.lineTo(W, H); g.fill();
+      const tx = lerp(-700, W + 700, k);
+      for (let c = 0; c < 6; c++) {
+        g.fillStyle = '#3a3242';
+        rr(tx + c*110, H - 285, 100, 55, 10); g.fill();
+        g.fillStyle = `rgba(255,220,140,${(c + Math.floor(t))%3 ? 0.9 : 0.25})`;
+        rr(tx + c*110 + 14, H - 275, 24, 22, 4); g.fill();
+        rr(tx + c*110 + 58, H - 275, 24, 22, 4); g.fill();
+      }
+      const st = Math.sin(t*6);
+      drawMan(W/2 - 40, H - 150, 0.95, t, { walk: 1 });
+      g.strokeStyle = '#5a4632'; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(W/2 + 62, H - 190); g.lineTo(W/2 + 96 + st*4, H - 30); g.stroke();
+      endCamera();
+    }
+  },
+  { // 4 Фраза
+    dur: 20,
+    lines: [
+      'Среди множества упрёков я запомнил одну фразу:',
+      '«От тебя воняет».',
+      'Произнесённая вскользь — она осталась болью и тревогой.',
+      'Чем пахну я? Приятным ароматом — или дурным запахом?',
+    ],
+    draw: (t, k, dur) => {
+      camera(t, dur);
+      g.fillStyle = '#0e0e16'; g.fillRect(0, 0, W, H);
+      const reveal = clamp((k - .18)/.2, 0, 1);
+      const text = '«От тебя воняет»';
+      g.fillStyle = '#e8d8c0'; g.font = '58px Georgia'; g.textAlign = 'center';
+      g.fillText(text.slice(0, Math.floor(text.length*reveal)), W/2, H/2 - 60 + Math.sin(t*.9)*3);
+      g.fillStyle = '#1a1a2a';
+      g.beginPath(); g.arc(W/2, H - 130, 70, 0, 7); g.fill();
+      rr(W/2 - 56, H - 68, 112, 130, 24); g.fill();
+      g.strokeStyle = 'rgba(200,200,230,0.5)'; g.lineWidth = 3;
+      for (let i = 0; i < 4; i++) {
+        g.beginPath();
+        const ph = (t*.9 + i*.6) % 1;
+        for (let a = 0; a <= 1; a += 0.08)
+          g.lineTo(W/2 - 70 + i*46 + Math.sin(a*6 + t*3 + i)*16, H - 210 - a*260*(0.6 + ph*0.4));
+        g.stroke();
+      }
+      endCamera();
+    }
+  },
+  { // 5 Расследование
+    dur: 25,
+    lines: [
+      'Проверил всё: кожу, волосы, дыхание, ногти, подошвы обуви.',
+      'Разобрался с одеждой, бельём, обувью. Ничего.',
+      'И вот однажды, рассматривая своё единственное бельё…',
+      '…я заметил маленькое грязное пятнышко.',
+    ],
+    draw: (t, k, dur) => {
+      camera(t, dur);
+      paper('#e0d2b8', t);
+      const zoom = clamp((k - .74)/.26, 0, 1);
+      if (zoom < 1) {
+        const panels = [
+          ['кожа', () => {
+            g.strokeStyle = '#b08a5a'; g.lineWidth = 18; g.lineCap = 'round';
+            g.beginPath(); g.moveTo(60, 180); g.lineTo(130, 120); g.stroke();
+            g.strokeStyle = '#555'; g.lineWidth = 6;
+            g.beginPath(); g.arc(150, 105, 32, 0, 7); g.stroke();
+          }],
+          ['волосы', () => {
+            g.fillStyle = '#4a382a'; g.beginPath(); g.arc(105, 150, 36, 0, 7); g.fill();
+            g.strokeStyle = '#4a382a'; g.lineWidth = 4;
+            for (let i = 0; i < 4; i++) {
+              g.beginPath(); g.moveTo(80 + i*16, 182); g.quadraticCurveTo(90 + i*16, 210, 78 + i*16, 226); g.stroke();
+            }
+          }],
+          ['дыхание', () => {
+            g.fillStyle = '#b08a5a'; g.beginPath(); g.arc(105, 140, 30, 0, 7); g.fill();
+            g.strokeStyle = '#888'; g.lineWidth = 3;
+            for (let i = 0; i < 3; i++) {
+              g.beginPath();
+              g.moveTo(145, 130 + i*14);
+              g.quadraticCurveTo(175, 118 + i*14 + Math.sin(t*4 + i)*6, 200, 130 + i*14);
+              g.stroke();
+            }
+          }],
+          ['ногти', () => {
+            g.fillStyle = '#e6b98f'; rr(60, 110, 120, 80, 20); g.fill();
+            g.fillStyle = '#f0e0d0';
+            for (let i = 0; i < 4; i++) { rr(74 + i*26, 120, 16, 16, 5); g.fill(); }
+          }],
+          ['подошвы', () => {
+            g.fillStyle = '#333';
+            g.beginPath(); g.ellipse(85, 150, 22, 44, .25, 0, 7); g.fill();
+            g.beginPath(); g.ellipse(135, 160, 20, 40, .25, 0, 7); g.fill();
+          }],
+        ];
+        const ph = clamp(k*5, 0, 5);
+        panels.forEach((p, i) => {
+          g.save();
+          g.globalAlpha = ph > i + .15 ? 1 : 0.15;
+          g.fillStyle = '#f5edd8'; rr(30 + i*250, 70, 226, 240, 14); g.fill();
+          g.strokeStyle = '#8a6a48'; g.lineWidth = 4; rr(30 + i*250, 70, 226, 240, 14); g.stroke();
+          g.fillStyle = '#4a382a'; g.font = '24px Georgia'; g.textAlign = 'center';
+          g.fillText(p[0], 143 + i*250, 116);
+          p[1]();
+          g.restore();
+        });
+      }
+      const s = lerp(1, 5.5, ease(zoom));
+      g.save();
+      g.translate(W/2, H - 130);
+      g.scale(s, s);
+      g.translate(-W/2, -(H - 130));
+      g.fillStyle = '#f4f4f4'; rr(W/2 - 130, H - 200, 260, 130, 40); g.fill();
+      const spot = 4 + Math.sin(t*2)*1.2;
+      g.fillStyle = '#8a7a5a';
+      g.beginPath(); g.arc(W/2 + 30, H - 140, spot, 0, 7); g.fill();
+      g.restore();
+      endCamera();
+    }
+  },
+  { // 6 Находка
+    dur: 25,
+    lines: [
+      'Это было не загрязнение. Это был QR-код.',
+      'Человечество создало средство, переносящее в неизведанные миры…',
+      '…и этот код открыл мне портал в новую жизнь.',
+    ],
+    draw: (t, k, dur) => {
+      camera(t, dur);
+      g.fillStyle = '#141422'; g.fillRect(0, 0, W, H);
+      // бельё тает
+      const fadeU = 1 - clamp(k/.4, 0, 1);
+      if (fadeU > 0) {
+        g.save(); g.globalAlpha = fadeU;
+        g.fillStyle = '#f4f4f4'; rr(W/2 - 150, H/2 - 70, 300, 140, 45); g.fill();
+        g.fillStyle = '#8a7a5a'; g.beginPath(); g.arc(W/2 + 36, H/2 - 10, 7, 0, 7); g.fill();
+        g.restore();
+      }
+      const grow = ease(clamp((k - .15)/.45, 0, 1));
+      const size = lerp(24, 300, grow) + Math.sin(t*3)*2;
+      drawQR(W/2 - size/2, H/2 - size/2, size, grow);
+      if (k > .52 && k < .6) {
+        g.fillStyle = `rgba(255,255,255,${1 - (k - .52)*12.5})`;
+        g.fillRect(0, 0, W, H);
+      }
+      if (k > .55) {
+        g.save();
+        g.translate(W/2, lerp(H + 60, H + 20, easeOut(clamp((k - .55)*5, 0, 1))));
+        g.rotate(-0.35 + Math.sin(t*1.2)*0.02);
+        g.fillStyle = '#222'; rr(-90, -190, 180, 320, 24); g.fill();
+        g.fillStyle = '#101018'; rr(-78, -178, 156, 280, 14); g.fill();
+        const scan = pulse(t, 3)*220 - 110;
+        g.strokeStyle = '#ff5050'; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(-60, scan - 20); g.lineTo(60, scan - 20); g.stroke();
+        g.restore();
+      }
+      endCamera();
+    }
+  },
+  { // 7 Портал
+    dur: 15,
+    lines: [
+      'Новые миры. Новые люди. Невероятные эмоции.',
+      'Описывать бессмысленно — лучше найти свой код самому.',
+    ],
+    draw: (t, k, dur) => {
+      camera(t, dur);
+      const hue = (t*30) % 360;
+      const bg = g.createRadialGradient(W/2, H/2, 40, W/2, H/2, H);
+      bg.addColorStop(0, `hsl(${hue},70%,55%)`);
+      bg.addColorStop(1, `hsl(${(hue + 80)%360},80%,12%)`);
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      dust(t, 60);
+      g.save();
+      g.translate(W/2, H/2);
+      g.rotate(t*1.2);
+      for (let ring = 0; ring < 5; ring++) {
+        g.strokeStyle = `hsla(${(hue + ring*60)%360},90%,70%,0.7)`;
+        g.lineWidth = 8 - ring;
+        g.beginPath();
+        for (let a = 0; a < Math.PI*4; a += 0.1) {
+          const r = 20 + ring*55 + a*14;
+          g.lineTo(Math.cos(a)*r, Math.sin(a)*r);
+        }
+        g.stroke();
+      }
+      g.restore();
+      const s = 120 + pulse(t, 2)*14;
+      drawQR(W/2 - s/2, H/2 - s/2, s, 1);
+      endCamera();
+    }
+  },
+  { // 8 Финал
+    dur: 20,
+    lines: [
+      'Каждый из нас способен встретить свою судьбу',
+      'благодаря такому простому инструменту, как QR-код.',
+      'Открой свой персональный вход в будущее!',
+      '(шёпот) И помни: верь в чудеса — и не бойся новых открытий.',
+    ],
+    draw: (t, k, dur) => {
+      camera(t, dur);
+      const dark = clamp(k*2, 0, 1);
+      g.fillStyle = `rgba(5,5,10,${dark})`;
+      g.fillRect(0, 0, W, H);
+      const s = 90;
+      g.save(); g.globalAlpha = 0.85;
+      drawQR(W/2 - s/2, H/2 - s/2 - 60, s, .4 + pulse(t, 1.5)*.4);
+      g.restore();
+      endCamera();
+    }
+  },
+];
+
+// ---------- звук ----------
+const CHORDS = [
+  [[220, 277.2, 329.6], [196, 246.9, 293.7]],
+  [[174.6, 220, 261.6], [261.6, 329.6, 392]],
+  [[146.8, 174.6, 220], [146.8, 174.6, 220]],
+  [[220, 277.2, 329.6], [196, 246.9, 293.7]],
+  [[82.4, 123.5, 164.8]],
+  [[130.8, 196, 261.6]],
+  [[261.6, 329.6, 392], [293.7, 370, 440]],
+  [[329.6, 392, 523.3], [261.6, 329.6, 392]],
+  [[174.6, 220, 261.6]],
+];
+let AC = null, musicGain = null, rainGain = null, soundOn = true, lastChord = 0;
+
+function initAudio() {
+  if (AC) return;
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  musicGain = AC.createGain(); musicGain.gain.value = 0.16;
+  musicGain.connect(AC.destination);
+  const len = AC.sampleRate*2, buf = AC.createBuffer(1, len, AC.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random()*2 - 1;
+  const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+  const filt = AC.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 900;
+  rainGain = AC.createGain(); rainGain.gain.value = 0;
+  src.connect(filt); filt.connect(rainGain); rainGain.connect(AC.destination);
+  src.start();
+}
+function playChord(fs) {
+  if (!AC || !soundOn) return;
+  const t0 = AC.currentTime;
+  fs.forEach((f, i) => {
+    const o = AC.createOscillator(), gn = AC.createGain();
+    o.type = 'sine'; o.frequency.value = f*(1 + (i - 1)*0.001);
+    gn.gain.setValueAtTime(0, t0);
+    gn.gain.linearRampToValueAtTime(0.12, t0 + 0.5);
+    gn.gain.setTargetAtTime(0, t0 + 1.6, 0.7);
+    o.connect(gn); gn.connect(musicGain);
+    o.start(t0); o.stop(t0 + 4);
+  });
+}
+if (window.speechSynthesis) speechSynthesis.getVoices();
+
+function speak(text) {
+  if (!soundOn || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ru-RU'; u.rate = 0.95; u.pitch = 0.85;
+  const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith('ru'));
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+
+// ---------- таймлайн ----------
+const TOTAL = SCENES.reduce((s, p) => s + p.dur, 0);
+const LINE_OFFSETS = [];
+let acc = 0;
+SCENES.forEach(sc => { LINE_OFFSETS.push(acc); acc += sc.lines.length; });
+const LINES_TOTAL = acc;
+
+let started = false, playing = false, ended = false;
+let offset = 0, startTs = 0, lastSpoken = -1, fadeIn = 0;
+const bPlay = document.getElementById('bPlay');
+const bSound = document.getElementById('bSound');
+const bRe = document.getElementById('bRe');
+const seek = document.getElementById('seek');
+
+function curTime(now) { return playing ? offset + (now - startTs)/1000 : offset; }
+function sceneAt(time) {
+  let a = 0;
+  for (let i = 0; i < SCENES.length; i++)
+    if (time < a + SCENES[i].dur) return { si: i, local: time - a };
+  a += SCENES[i].dur;
+  return { si: SCENES.length - 1, local: SCENES[SCENES.length - 1].dur };
+}
+function startPlayback() {
+  initAudio(); if (AC && AC.state === 'suspended') AC.resume();
+  started = true; playing = true; ended = false;
+  offset = 0; startTs = performance.now(); lastSpoken = -1; fadeIn = 0;
+  bPlay.textContent = '⏸';
+}
+function togglePause() {
+  if (playing) {
+    playing = false;
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    bPlay.textContent = '▶';
+  } else {
+    playing = true; startTs = performance.now(); lastSpoken = -1;
+    if (AC && AC.state === 'suspended') AC.resume();
+    bPlay.textContent = '⏸';
+  }
+}
+function restart() {
+  offset = 0; startTs = performance.now();
+  ended = false; playing = true; lastSpoken = -1; fadeIn = 0;
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  if (AC && AC.state === 'suspended') AC.resume();
+  bPlay.textContent = '⏸';
+}
+
+// ---------- кадр ----------
+function frame(now) {
+  requestAnimationFrame(frame);
+  const scale = Math.min(cv.width/W, cv.height/H);
+  g.setTransform(scale, 0, 0, scale, (cv.width - W*scale)/2, (cv.height - H*scale)/2);
+
+  if (!started) {
+    paper(null, now/1000);
+    g.fillStyle = '#4a382a'; g.textAlign = 'center';
+    g.font = '44px Georgia';
+    g.fillText('«Найди свой Stinky QR!»', W/2, H/2 - 30);
+    g.font = '24px Georgia';
+    g.fillText('короткометражный мультфильм', W/2, H/2 + 22);
+    g.font = '18px Georgia';
+    g.fillStyle = 'rgba(74,56,42,0.7)';
+    g.fillText('тап или ▶ — начать', W/2, H/2 + 76 + Math.sin(now/400)*3);
+    return;
+  }
+
+  const time = curTime(now);
+  if (time >= TOTAL) {
+    if (!ended) {
+      ended = true; playing = false;
+      if (window.speechSynthesis) speechSynthesis.cancel();
+      bPlay.textContent = '▶';
+    }
+    // титры
+    g.fillStyle = '#050509'; g.fillRect(0, 0, W, H);
+    const eT = time - TOTAL;
+    const names = [
+      ['сценарий и пятна', 'Михаил'],
+      ['оживление', 'HTML, Canvas и упрямство'],
+      ['музыка', 'осцилляторы и дождь'],
+      ['место съёмок', 'Берёзовский, 2026'],
+    ];
+    const y0 = H + 60 - eT*45;
+    g.textAlign = 'center';
+    names.forEach((n, i) => {
+      const yy = y0 + i*95;
+      if (yy > -50 && yy < H + 50) {
+        g.fillStyle = '#e8d8c0'; g.font = '20px Georgia';
+        g.fillText(n[0], W/2, yy);
+        g.fillStyle = '#ffffff'; g.font = '30px Georgia';
+        g.fillText(n[1], W/2, yy + 36);
+      }
+    });
+    if (y0 + names.length*95 < H*0.4) {
+      g.fillStyle = '#e8d8c0'; g.font = '38px Georgia';
+      g.fillText('КОНЕЦ', W/2, H/2 - 10);
+      g.fillStyle = 'rgba(232,216,192,0.7)'; g.font = '20px Georgia';
+      g.fillText('тап — смотреть заново', W/2, H/2 + 40);
+    }
+    seek.value = 1000;
+    return;
+  }
+
+  const { si, local } = sceneAt(time);
+  const sc = SCENES[si];
+  const k = clamp(local/sc.dur, 0, 1);
+
+  sc.draw(local, k, sc.dur);
+
+  // строка и субтитры
+  const per = sc.dur/sc.lines.length;
+  const li = clamp(Math.floor(local/per), 0, sc.lines.length - 1);
+  const inLine = local - li*per;
+  const reveal = clamp(inLine/1.1, 0, 1);
+  const alpha = Math.min(inLine/0.4, (sc.dur - local)/0.4 + 0.4, 1);
+  subtitle(sc.lines[li], reveal, alpha);
+
+  // озвучка по строкам
+  const gl = LINE_OFFSETS[si] + li;
+  if (playing && gl !== lastSpoken) {
+    lastSpoken = gl;
+    if (time < TOTAL) speak(sc.lines[li]);
+  }
+
+  // музыка и дождь
+  if (playing && soundOn && AC) {
+    if (now - lastChord > 2400) {
+      lastChord = now;
+      const ch = CHORDS[si];
+      playChord(ch[Math.floor(now/2400) % ch.length]);
+    }
+    const rt = si === 2 ? 0.06 : 0;
+    rainGain.gain.setTargetAtTime(rt, AC.currentTime, 0.6);
+  }
+
+  // затемнения на стыках
+  if (si > 0 && local < 0.5) {
+    g.fillStyle = `rgba(0,0,0,${1 - ease(local/0.5)})`;
+    g.fillRect(0, 0, W, H);
+  }
+  if (si < SCENES.length - 1 && sc.dur - local < 0.5) {
+    g.fillStyle = `rgba(0,0,0,${1 - ease((sc.dur - local)/0.5)})`;
+    g.fillRect(0, 0, W, H);
+  }
+  if (fadeIn < 1) {
+    fadeIn = clamp(time/0.8, 0, 1);
+    g.fillStyle = `rgba(0,0,0,${1 - fadeIn})`;
+    g.fillRect(0, 0, W, H);
+  }
+
+  seek.value = time/TOTAL*1000;
+}
+requestAnimationFrame(frame);
+
+// ---------- управление ----------
+bPlay.addEventListener('click', () => {
+  if (!started) startPlayback();
+  else if (!ended) togglePause();
+});
+bRe.addEventListener('click', () => { if (started) restart(); });
+bSound.addEventListener('click', () => {
+  soundOn = !soundOn;
+  bSound.textContent = soundOn ? '🔊' : '🔇';
+  if (!soundOn && window.speechSynthesis) speechSynthesis.cancel();
+  if (soundOn && started && !ended) lastSpoken = sceneAt(curTime(performance.now())).si * 0 + LINE_OFFSETS[sceneAt(curTime(performance.now())).si] + 0; // молча пропустить текущую строку
+});
+seek.addEventListener('input', () => {
+  offset = seek.value/1000*TOTAL;
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  if (playing) startTs = performance.now();
+  ended = false;
+});
+cv.addEventListener('pointerdown', () => {
+  if (!started) startPlayback();
+  else if (ended) restart();
+  else togglePause();
+});
+</script>
+</body>
+</html>
